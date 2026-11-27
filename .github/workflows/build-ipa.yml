@@ -1,0 +1,28 @@
+name: Build IslandCN IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: xcode-27
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build IPA
+        run: bash build.sh
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IslandCN
+          path: build/IslandCN.ipa
+          if-no-files-found: error
+      - name: Publish IPA as release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: IslandCN build ${{ github.run_number }}
+          files: build/IslandCN.ipa
