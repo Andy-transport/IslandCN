@@ -1,0 +1,21 @@
+SIM_OK=1
+RegisterExecutionPolicyException /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app (in target 'RedGlassSwitch' from project 'RedGlassSwitch')
+    cd /Users/runner/work/IslandCN/IslandCN/rg-src/native/RedGlassSwitch
+    builtin-RegisterExecutionPolicyException /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app
+
+Validate /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app (in target 'RedGlassSwitch' from project 'RedGlassSwitch')
+    cd /Users/runner/work/IslandCN/IslandCN/rg-src/native/RedGlassSwitch
+    builtin-validationUtility /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app (in target 'RedGlassSwitch' from project 'RedGlassSwitch')
+    cd /Users/runner/work/IslandCN/IslandCN/rg-src/native/RedGlassSwitch
+    /usr/bin/touch -c /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Products/Debug-iphonesimulator/RedGlassSwitch.app
+
+PruneExplicitPrecompiledModules /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/IslandCN/IslandCN/build/sim/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/IslandCN/IslandCN/build/sim/SDKExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
