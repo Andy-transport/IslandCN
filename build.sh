@@ -48,6 +48,43 @@ grep -q "UISupportedInterfaceOrientations_iPad" rg-src/native/RedGlassSwitch/pro
 grep -q 'hasPrefix:@"iPad"' rg-src/native/RedGlassSwitch/Sources/RGSwitch.m
 echo "patch grep verification OK"
 
+
+echo "== replace AppIcon (light/dark) =="
+ICONDIR=rg-src/native/RedGlassSwitch/Resources/Assets.xcassets/AppIcon.appiconset
+python3 -c "import base64; open('$ICONDIR/AppIcon.png','wb').write(base64.b64decode(open('rg-icon-light.b64').read()))"
+python3 -c "import base64; open('$ICONDIR/AppIcon-Dark.png','wb').write(base64.b64decode(open('rg-icon-dark.b64').read()))"
+cat > "$ICONDIR/Contents.json" <<'JSONEOF'
+{
+  "images": [
+    {
+      "filename": "AppIcon.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "AppIcon-Dark.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
+JSONEOF
+echo "cfd90be47f540d633430d6fb9d7de8e2c5b5b491324d3f7ac3b1b4f601252549  $ICONDIR/AppIcon.png" | shasum -a 256 -c -
+echo "632e56a461cd29fb0af66b8a3176caaad402e1fb04a89c7341f758d38979211b  $ICONDIR/AppIcon-Dark.png" | shasum -a 256 -c -
+cat "$ICONDIR/Contents.json"
+
 echo "== core tests (macOS) =="
 mkdir -p build
 xcrun clang -fobjc-arc -DRG_TESTING -framework Foundation -lz \
