@@ -89,3 +89,37 @@ PYEOF
 ls -l build/IslandCN.ipa
 unzip -l build/IslandCN.ipa | head -30
 echo "OK: RedGlass universal IPA built at build/IslandCN.ipa"
+
+echo "== iPad simulator verification =="
+set +e
+SIM_OK=0
+xcodebuild -project rg-src/native/RedGlassSwitch/RedGlassSwitch.xcodeproj \
+  -scheme RedGlassSwitch -sdk iphonesimulator -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+  CODE_SIGNING_ALLOWED=NO build > build/sim-build.log 2>&1
+SIMAPP=$(find build/sim/Build/Products -name "RedGlassSwitch.app" -maxdepth 3 | head -1)
+echo "sim app: $SIMAPP"
+xcrun simctl list devices available | grep -i ipad | head -5
+UDID=$(xcrun simctl list devices available | grep -i "iPad" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -1)
+echo "iPad simulator UDID: $UDID"
+mkdir -p sim-shots
+if [ -n "$SIMAPP" ] && [ -n "$UDID" ]; then
+  xcrun simctl boot "$UDID" 2>/dev/null
+  xcrun simctl bootstatus "$UDID" -b
+  xcrun simctl install "$UDID" "$SIMAPP" && echo "install OK"
+  xcrun simctl launch "$UDID" dev.redglass.switch && echo "launch OK"
+  sleep 5
+  xcrun simctl spawn "$UDID" launchctl list | grep -i redglass
+  xcrun simctl io "$UDID" screenshot sim-shots/ipad-portrait.png && echo "screenshot OK"
+  ls -l sim-shots/
+  [ -s sim-shots/ipad-portrait.png ] && SIM_OK=1
+fi
+echo "SIM_OK=$SIM_OK" > sim-shots/status.txt
+tail -20 build/sim-build.log >> sim-shots/status.txt 2>/dev/null
+git config user.email "ci@local"; git config user.name "ci"
+git checkout -B rg-sim-shots
+git add -f sim-shots
+git commit -m "RedGlass iPad simulator verification screenshots" || true
+git push -f origin rg-sim-shots || echo "screenshot push failed"
+set -e
+echo "simulator verification done SIM_OK=$SIM_OK"
