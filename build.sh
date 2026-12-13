@@ -1,81 +1,356 @@
 #!/bin/bash
-# Build the IslandCN IPA on a macOS GitHub Actions runner.
-# Same pattern as Subway Tools: compile Swift directly with swiftc
-# (no Xcode project), assemble Payload/IslandCN.app + the WidgetKit
-# extension in PlugIns/, zip as an unsigned IPA.
-set -e
+# TEMPORARY (one-off): build WCLab 2.0.3 universal iPhone+iPad, white-background AppIcon.
+# IslandCN's workflow runs `bash build.sh` on push to main and publishes
+# build/IslandCN.ipa as a release asset; this script puts the WCLab IPA
+# at that path. Revert this file right after the build to restore IslandCN.
+set -euo pipefail
 cd "$(dirname "$0")"
+ROOT="$PWD"
 
-echo "== 0. select Xcode (prefer 27.3 beta, then 27.2/27.1/27.0) =="
-echo "Installed Xcode versions:"
+echo "== select Xcode (prefer 27.3 beta, then 27.2/27.1/27.0) =="
 ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
 XCODE_SEL=""
 for v in 27.3 27.2 27.1 27.0; do
-  CAND=$(ls -d /Applications/Xcode_${v}*.app 2>/dev/null | head -n 1)
+  CAND=$(ls -d /Applications/Xcode_${v}*.app 2>/dev/null | head -n 1 || true)
   if [ -n "$CAND" ]; then XCODE_SEL="$CAND"; break; fi
 done
 if [ -n "$XCODE_SEL" ]; then
   echo "Selecting Xcode: $XCODE_SEL"
   sudo xcode-select -s "$XCODE_SEL" || echo "xcode-select failed; continuing with default Xcode"
-else
-  echo "No Xcode 27.x found; using default Xcode"
 fi
-echo "Xcode version:"; xcodebuild -version
-echo "iOS SDK version:"; xcrun -sdk iphoneos --show-sdk-version
+xcodebuild -version
+xcrun -sdk iphoneos --show-sdk-version
 
-APP_DIR="build/Payload/IslandCN.app"
-APPEX_DIR="$APP_DIR/PlugIns/IslandCNWidget.appex"
-TARGET="arm64-apple-ios17.0"
+echo "== clone WCLab upstream (pinned) =="
+rm -rf wclab-src
+git clone -q https://github.com/huami1314/WCLab wclab-src
+cd wclab-src
+git checkout -q b5674e015d2f13eba36f4f6632e4f9fef0b7b99e
 
-echo "== 1. compile app =="
-rm -rf build
-mkdir -p "$APPEX_DIR"
-# shared/IslandAttributes.swift is compiled into BOTH binaries:
-# the app requests activities, the extension renders them.
-xcrun -sdk iphoneos swiftc -target "$TARGET" -O -parse-as-library \
-  -module-name IslandCN \
-  -framework SwiftUI -framework ActivityKit \
-  app/IslandCNApp.swift app/ContentView.swift app/ActivityManager.swift \
-  shared/IslandAttributes.swift \
-  -o "$APP_DIR/IslandCN"
+echo "== apply iPad universal patch =="
+git apply <<'PATCH_EOF'
+diff --git a/Sources/Views/ContentView.swift b/Sources/Views/ContentView.swift
+index c038aec..dd1409b 100644
+--- a/Sources/Views/ContentView.swift
++++ b/Sources/Views/ContentView.swift
+@@ -74,6 +74,7 @@ struct ContentView: View {
+                 .tabItem { Label("About", systemImage: "info.circle") }
+                 .tag(3)
+         }
++        .wclabSidebarAdaptable()
+         .environmentObject(store)
+         .onOpenURL { url in
+             // 从其它 App 分享进来的配置：载入后直接打开灰度配置页确认写入。
+@@ -1031,3 +1032,15 @@ struct AccountPickerView: View {
+         .navigationBarTitleDisplayMode(.inline)
+     }
+ }
++
++// iPad 大屏（iOS 18+）用可适配侧边栏的 TabView；iPhone 和低版本保持默认底栏。
++private extension View {
++    @ViewBuilder
++    func wclabSidebarAdaptable() -> some View {
++        if #available(iOS 18.0, *) {
++            self.tabViewStyle(.sidebarAdaptable)
++        } else {
++            self
++        }
++    }
++}
+diff --git a/WCLab.xcodeproj/project.pbxproj b/WCLab.xcodeproj/project.pbxproj
+index 5559bd1..1143c7a 100644
+--- a/WCLab.xcodeproj/project.pbxproj
++++ b/WCLab.xcodeproj/project.pbxproj
+@@ -446,6 +446,7 @@
+ 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+ 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+ 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
++				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+ 				LD_RUNPATH_SEARCH_PATHS = (
+ 					"$(inherited)",
+ 					"@executable_path/Frameworks",
+@@ -459,7 +460,7 @@
+ 				SWIFT_EMIT_LOC_STRINGS = YES;
+ 				SWIFT_OBJC_BRIDGING_HEADER = Sources/Bridge.h;
+ 				SWIFT_VERSION = 5.0;
+-				TARGETED_DEVICE_FAMILY = 1;
++				TARGETED_DEVICE_FAMILY = "1,2";
+ 			};
+ 			name = Debug;
+ 		};
+@@ -539,6 +540,7 @@
+ 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+ 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+ 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
++				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+ 				LD_RUNPATH_SEARCH_PATHS = (
+ 					"$(inherited)",
+ 					"@executable_path/Frameworks",
+@@ -552,7 +554,7 @@
+ 				SWIFT_EMIT_LOC_STRINGS = YES;
+ 				SWIFT_OBJC_BRIDGING_HEADER = Sources/Bridge.h;
+ 				SWIFT_VERSION = 5.0;
+-				TARGETED_DEVICE_FAMILY = 1;
++				TARGETED_DEVICE_FAMILY = "1,2";
+ 			};
+ 			name = Release;
+ 		};
+diff --git a/project.yml b/project.yml
+index 2692dc2..3c71c4e 100644
+--- a/project.yml
++++ b/project.yml
+@@ -33,7 +33,8 @@ targets:
+         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: NO
+         INFOPLIST_FILE: Info.plist
+         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+-        TARGETED_DEVICE_FAMILY: "1"
++        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
++        TARGETED_DEVICE_FAMILY: "1,2"
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+         # 微信 Brand_100（#07C160，深浅色相同）
+         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+PATCH_EOF
+git diff --stat
 
-echo "== 2. compile Live Activity widget extension =="
-# -application-extension matches what Xcode passes for extension
-# targets (extension-safe API enforcement). The @main WidgetBundle
-# provides the entry point; no -e _NSExtensionMain (same as the
-# proven Subway Tools build-65 appex recipe, plus the flag).
-xcrun -sdk iphoneos swiftc -target "$TARGET" -O -parse-as-library -application-extension \
-  -module-name IslandCNWidget \
-  -framework SwiftUI -framework WidgetKit -framework ActivityKit \
-  shared/IslandAttributes.swift widget/IslandCNWidgets.swift \
-  -o "$APPEX_DIR/IslandCNWidget"
+echo "== replace AppIcon with white-background version (green tubes unchanged) =="
+python3 - <<'PYEOF'
+import base64
+data = """iVBORw0KGgoAAAANSUhEUgAABAAAAAQACAIAAADwf7zUAAA57ElEQVR4nO3deZzcd33n+frV3dV3t1p9qLslW5ZlWZJt2bKN5QsZ
+X/jgSCAkAQeSDewOZGEmIeSY3dkrySTDTjJJmCHHzm42Idfm4AgGAwYmgMExl08wvnXfrbvv7to/4BECGNuSWv2t6s/z+Qf/1lu4
+qvr3qvr9fpXV6/UcAAAQQz71AAAAYPEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAA
+QCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAA
+AIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAA
+AAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAA
+ABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAA
+AEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEA
+AACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQA
+AAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEA
+AAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQA
+AABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBAB
+AAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAE
+AAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIR
+AAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhE
+AAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQ
+AQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBA
+BAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAAC
+EQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAI
+RAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAg
+EAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEEgx9QBo
+ShPz07umDj81sW/n1NjR2YmT85Oz9fl6vZ56F02jkOVrhUpXobai0n1+bWC40tOSL6cedRbVc/VjsxPPTh54amLfgZnjR2fHJ+an
+571keMmyXK6YFVoLla5ibbTae37L4GClq5w5jIHT4ZUDL9Vsfe6J8b33jD1875HHHjyxbWzmROpFLB09pbZL21be3L3x5p6N59cG
+87ks9aKFcWJu8ivHn/3Y2EOfO/L44+O7J+dnUi9iichy2WC588qO827tuejG7g0rKt2pF0EzyXxmCS/q8OzJj4899F/3/ONXjz/r
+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
+c02qAVkue3nXuuu7Lkg1AE5VX6n9hq71F7c6/wdyOQEAuVyumi/d0rNxa9eFqYfAS7K1a90dvZvS/oj12trgrT0XuZ0izeLWnovv
+7N3k43/4Nq8EyOVyuUvaVr562aWj7m5Owxut9v5o3+Wb289JPSR3W8/Fr1522WL+DjGcnsvbz3193xXe4eGfCQDI5XK5LJe9Ztnm
+n1y+pSVfTr0FfqhaofKm5Ve/ZtnmLJel3pLrKbW9cfmWW3suSj0EXshgueuu/mte0b0+9RBoIAIAvqO9UP2ZgevfsPxlRd8R05BK
+WeFNy7f8d4Mvb0968s+/dFHb6M8Obr3cNfQ0qo5iy9uGtv5E/1VO/oF/yesBvmu02vvOFTe/ZtnmfAN8vAr/UiHLv375le8cvmVF
+pTv1lu9xU8+Gdw7fvK42lHoIfL9aofLWwa1vG7yhcZoZGkRWr9dTb4DG8s3x3f9+20f+7uCX5+rzqbdALpfLlbLCT/Zv+eXROxvz
+V6vn6vMfOfS1f7/tIw+f3JF6C3xHZ7H2jqEbf27FTT2lttRboOEIAHge2yYP/vbOj39g330n56ZSbyG6zmLtZwaue9fwrQPlztRb
+fqh6rv6PRx7/tW0f/sLRb6XeArmRSu+7hm95y8C1aW+WBQ1LAMDzOz43+ad7v/C7u+7ZPnko9RbiWlsbfPfIba/vu7KaL6Xe8uKe
+mtj3uzs/8Rf7v6icSSXLZVs61/zK6Ktu6L7QyZzwwwgA+KHqufpDJ7b/p533fPjg1ybmp1PPIZb2QvXHlr/snStuXlsbTL3lFEzM
+T98z9vD/ueNjXz/+3HzO3xcW1VC562cHt/7M4PWN/HUZNAIBAC9icn7mi8eefP+uez9z5Bs+12QRtBeqt/Zc9PYVN17efm6xOe+y
+f2Dm2IcOfvWP9/y3R0/skAEsgoFy5+v6rnjr4NbmCmZIRQDASzJTn/vW+J6/PfDARw597cnxvTP1udSLWGpKWeGC2tCP9l3+mmWX
+nV8bXAJnLxyfm7z/2JN/uf/+zxx+bO/00dRzWIJa8uVL21f9WN+Vd/RuarQbZEEjEwBwambrczumxv7p2FMPndj+xMTeb47v3jF5
+qEF6oJovlbNi6hWNbro+Ozk/k3pFLpfL1QqVoXLXeS39a2uDF7eOXtW5ZrTSuyTvVj4+N/XN8d33H3v6m+O7npzY9/j47n2N0QNZ
+LqvmS37M+IXN5+pT8zMN8i7XWayNVnrPbem7oDZ0Wfs5V7SvdrYPnAYBAGfkr/bf/xvbP/zE+N7UQ3LVfOl/Wvmad4/clnpIo/vd
+nZ/49W0fPjY3kXpI7vquC/7nla+5pnNt6iGLaqY+92vbPvRb2z+aekgul8uNVHr/3arX3NV/TeohDW3H1NivbfvQ/7v386mH5HK5
+3FsHt/67Va/tK7WnHgLNbQl+1AQAAPwwAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAA
+ABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAA
+AEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEA
+AACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQA
+AAAEIgAAACAQAQAAAIEIAAAACEQAAABAIMXUA4CFMTk/878+9/f/+7YPph7S6Or1+kx9LvUKAEhGAMDSMVufy9VTjwAAGptTgAAA
+IBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAA
+gEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAA
+AAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAA
+AAhEAAAAQCACAAAAAhEAAAAQSDH1AABI48jsyb898MA3x3enHpLL5XLFrNCarwxVuja0Dp/fMthaqKReBCxZAgCAoI7PTX5i7JFP
+jD2Sesj36y933NS98a7+a67sWF3Nl1LPqaceACwwpwABQGPZN33sA/vue9Wjv/3j33jfPx755lx9PumcLOmjAwtPAABAI5qan7ln
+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
+AAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAA
+ABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAA
+AEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEA
+AACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQA
+AAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEA
+AAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQA
+AABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBAB
+AAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAE
+AAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIR
+AAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhE
+AAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQ
+AQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBA
+BAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAAC
+EQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAI
+RAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAg
+EAEAAACBCAAAAAhEAAAAQCACAAAAAhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACA
+QAQAAAAEIgAAACAQAQAAAIEIAAAACEQAAABAIAIAAAACEQAAABCIAAAAgEAEAAAABCIAAAAgEAEAAACBCAAAAAhEAAAAQCACAAAA
+AhEAAAAQiAAAAIBABAAAAAQiAAAAIBABAAAAgQgAAAAIRAAAAEAgAgAAAAIRAAAAEIgAAACAQAQAAAAEIgAAACAQAQAAAIEIAAAA
+CEQAAABAIAIAAAAC+f8BD013ILzGJpIAAAAASUVORK5CYII="""
+open('Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png','wb').write(base64.b64decode(data))
+print('AppIcon.png replaced, white background')
+PYEOF
 
-echo "== 3. bundle resources =="
-cp app/Info.plist "$APP_DIR/Info.plist"
-cp widget/Info.plist "$APPEX_DIR/Info.plist"
-xcrun ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" --sdk iphoneos app/LaunchScreen.storyboard
-python3 -c "import base64; open('$APP_DIR/AppIcon60x60@2x.png','wb').write(base64.b64decode(open('app/icon-120.b64').read()))"
-python3 -c "import base64; open('$APP_DIR/AppIcon60x60@3x.png','wb').write(base64.b64decode(open('app/icon-180.b64').read()))"
-python3 -c "import base64; open('$APP_DIR/AppIcon1024.png','wb').write(base64.b64decode(open('app/icon-1024.b64').read()))"
+echo "== build unsigned =="
+BUILD_NO="$(TZ=Asia/Shanghai date +%m%d%H%M)"
+derived="$(mktemp -d)"
+xcodebuild -quiet \
+  -project WCLab.xcodeproj \
+  -scheme WCLab \
+  -configuration Release \
+  -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath "$derived" \
+  CURRENT_PROJECT_VERSION="$BUILD_NO" \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" \
+  DEVELOPMENT_TEAM="" \
+  build
+product="$derived/Build/Products/Release-iphoneos/WCLab.app"
+test -d "$product"
 
-echo "== 4. verify bundle (fail loudly if the appex is missing) =="
-test -f "$APP_DIR/IslandCN" || { echo "ERROR: app binary missing" >&2; exit 1; }
-test -f "$APPEX_DIR/IslandCNWidget" || { echo "ERROR: widget extension binary missing" >&2; exit 1; }
-test -f "$APPEX_DIR/Info.plist" || { echo "ERROR: widget extension Info.plist missing" >&2; exit 1; }
-file "$APP_DIR/IslandCN" "$APPEX_DIR/IslandCNWidget"
-plutil -extract CFBundleIdentifier raw "$APP_DIR/Info.plist"
-plutil -extract CFBundleIdentifier raw "$APPEX_DIR/Info.plist"
-plutil -extract NSSupportsLiveActivities raw "$APP_DIR/Info.plist"
-find "$APP_DIR" -type f | sort
+echo "== verify Info.plist =="
+/usr/libexec/PlistBuddy -c 'Print UIDeviceFamily' "$product/Info.plist"
+/usr/libexec/PlistBuddy -c 'Print UISupportedInterfaceOrientations~ipad' "$product/Info.plist"
+/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$product/Info.plist"
+/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$product/Info.plist"
 
-echo "== 5. package IPA =="
-cd build
-zip -r -y "IslandCN.ipa" Payload
-ls -l "IslandCN.ipa"
-unzip -l "IslandCN.ipa"
-# Final guard: the appex MUST be inside the IPA (Live Activities
-# cannot work without it). Never ship an IPA missing the extension.
-unzip -l "IslandCN.ipa" | grep -q "PlugIns/IslandCNWidget.appex/IslandCNWidget" \
-  || { echo "ERROR: IslandCNWidget.appex missing from IPA" >&2; exit 1; }
-echo "OK: IslandCN.ipa built with IslandCNWidget.appex inside"
+echo "== ad-hoc sign with App Group entitlements (same as upstream IPA) =="
+stage="$(mktemp -d)"
+mkdir -p "$stage/Payload"
+cp -R "$product" "$stage/Payload/WCLab.app"
+codesign -f -s - --entitlements WCLab.entitlements "$stage/Payload/WCLab.app"
+codesign --verify --strict "$stage/Payload/WCLab.app"
 
+mkdir -p "$ROOT/build"
+(cd "$stage" && zip -qry "$ROOT/build/IslandCN.ipa" Payload)
+ls -lh "$ROOT/build/IslandCN.ipa"
+echo "WCLab iPad universal IPA written to build/IslandCN.ipa (workflow artifact/release path)"
