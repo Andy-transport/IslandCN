@@ -2043,6 +2043,25 @@ assert src.count(old_brand) == 1, 'BrandMark anchor not found exactly once'
 open(about, 'w').write(src.replace(old_brand, new_brand))
 print('BrandMark patched to colorScheme-based image selection')
 
+# Rename display name to WeChat Liquid Glass (all languages); Bundle ID unchanged.
+yml = open('project.yml').read()
+assert yml.count('INFOPLIST_KEY_CFBundleDisplayName: WCLab') == 1
+open('project.yml', 'w').write(yml.replace(
+    'INFOPLIST_KEY_CFBundleDisplayName: WCLab',
+    'INFOPLIST_KEY_CFBundleDisplayName: "WeChat Liquid Glass"'))
+pbx = open('WCLab.xcodeproj/project.pbxproj').read()
+assert pbx.count('INFOPLIST_KEY_CFBundleDisplayName = WCLab;') == 2
+open('WCLab.xcodeproj/project.pbxproj', 'w').write(pbx.replace(
+    'INFOPLIST_KEY_CFBundleDisplayName = WCLab;',
+    'INFOPLIST_KEY_CFBundleDisplayName = "WeChat Liquid Glass";'))
+xc_path = 'Sources/Resources/InfoPlist.xcstrings'
+xc = json.load(open(xc_path))
+locs = xc['strings']['CFBundleDisplayName']['localizations']
+for lang in locs:
+    locs[lang]['stringUnit']['value'] = 'WeChat Liquid Glass'
+open(xc_path, 'w').write(json.dumps(xc, ensure_ascii=False, indent=2))
+print('display name renamed to WeChat Liquid Glass in project.yml, pbxproj, InfoPlist.xcstrings:', sorted(locs))
+
 # Verify every written PNG byte-for-byte; fail the build on any mismatch.
 import hashlib, sys
 expected = {
@@ -2098,6 +2117,7 @@ echo "== verify Info.plist =="
 /usr/libexec/PlistBuddy -c 'Print UISupportedInterfaceOrientations~ipad' "$product/Info.plist"
 /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$product/Info.plist"
 /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$product/Info.plist"
+/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$product/Info.plist"
 
 echo "== ad-hoc sign with App Group entitlements (same as upstream IPA) =="
 stage="$(mktemp -d)"
