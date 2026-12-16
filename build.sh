@@ -1,5 +1,5 @@
 #!/bin/bash
-# Temporary CI build: GlassForSlabs 2.0 iPad universal.
+# Temporary CI build: GlassForSlabs 2.0 iPad universal (retry after runner queue cancel).
 set -exuo pipefail
 cd "$(dirname "$0")"
 echo "== select Xcode =="
