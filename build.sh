@@ -44,6 +44,9 @@ t = t.replace("export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer",
 anchor = 'cp Resources/Assets.xcassets/AppIcon.appiconset/icon-180.png "$APP/AppIcon60x60@3x.png"'
 assert anchor in t
 t = t.replace(anchor, anchor + '\ncp Resources/Assets.xcassets/AppIcon.appiconset/icon-152.png "$APP/AppIcon76x76@2x~ipad.png"')
+# Upstream zsh bug: rm -f ./*.o fails with NOMATCH on a fresh build dir
+assert "rm -f ./*.o" in t
+t = t.replace("rm -f ./*.o", "rm -f ./*.o(N)")
 s.write_text(t)
 print("build.sh patched")
 PY
