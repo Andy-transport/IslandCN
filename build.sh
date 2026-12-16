@@ -1,6 +1,6 @@
 #!/bin/bash
 # Temporary CI build: GlassForSlabs 2.0 iPad universal.
-set -euo pipefail
+set -exuo pipefail
 cd "$(dirname "$0")"
 echo "== select Xcode =="
 ls -d /Applications/Xcode*.app 2>/dev/null || true
@@ -30,12 +30,14 @@ info["UISupportedInterfaceOrientations~ipad"] = [
     "UIInterfaceOrientationLandscapeRight",
 ]
 info["CFBundleVersion"] = "9"
+info["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {
+    "CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76"],
+    "CFBundleIconName": "AppIcon",
+}}
 p.write_bytes(plistlib.dumps(info))
 print("Info.plist patched")
 
 s = Path("scripts/build.sh"); t = s.read_text()
-assert "--target-device iphone" in t
-t = t.replace("--target-device iphone", "--target-device iphone --target-device ipad")
 assert "export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" in t
 t = t.replace("export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer",
               'export DEVELOPER_DIR="$(xcode-select -p)"')
@@ -63,6 +65,7 @@ with zipfile.ZipFile("build/IslandCN.ipa") as z:
           info["UIDeviceFamily"], info["MinimumOSVersion"])
     assert info["UIDeviceFamily"] == [1, 2]
     assert len(info["UISupportedInterfaceOrientations~ipad"]) == 4
+    assert "CFBundleIcons~ipad" in info
 print("verified")
 PY
 echo "OK GlassForSlabs iPad universal packaged as build/IslandCN.ipa"
