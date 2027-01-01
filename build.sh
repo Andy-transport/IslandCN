@@ -1,81 +1,61 @@
 #!/bin/bash
-# Build the IslandCN IPA on a macOS GitHub Actions runner.
-# Same pattern as Subway Tools: compile Swift directly with swiftc
-# (no Xcode project), assemble Payload/IslandCN.app + the WidgetKit
-# extension in PlugIns/, zip as an unsigned IPA.
-set -e
+# TEMP carrier build: Glasser 1.0.0 + zh-Hans localization.
+# IslandCN build.sh is restored after this build (same pattern as the
+# GlassForSlabs temp builds). Upstream: Mr-P0tat00/Glasser @ cf4dd16.
+set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "== 0. select Xcode (prefer 27.3 beta, then 27.2/27.1/27.0) =="
-echo "Installed Xcode versions:"
+echo "== select Xcode (prefer 27.3, then 27.2/27.1/27.0) =="
 ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
 XCODE_SEL=""
 for v in 27.3 27.2 27.1 27.0; do
-  CAND=$(ls -d /Applications/Xcode_${v}*.app 2>/dev/null | head -n 1)
+  CAND=$(ls -d /Applications/Xcode_${v}*.app 2>/dev/null | head -n 1 || true)
   if [ -n "$CAND" ]; then XCODE_SEL="$CAND"; break; fi
 done
 if [ -n "$XCODE_SEL" ]; then
   echo "Selecting Xcode: $XCODE_SEL"
-  sudo xcode-select -s "$XCODE_SEL" || echo "xcode-select failed; continuing with default Xcode"
-else
-  echo "No Xcode 27.x found; using default Xcode"
+  sudo xcode-select -s "$XCODE_SEL" || echo "xcode-select failed; continuing with default"
 fi
 echo "Xcode version:"; xcodebuild -version
 echo "iOS SDK version:"; xcrun -sdk iphoneos --show-sdk-version
+echo "ldid: $(command -v ldid || echo absent)"
 
-APP_DIR="build/Payload/IslandCN.app"
-APPEX_DIR="$APP_DIR/PlugIns/IslandCNWidget.appex"
-TARGET="arm64-apple-ios17.0"
+echo "== clone Glasser upstream @ cf4dd16 =="
+rm -rf Glasser-src build
+git clone https://github.com/Mr-P0tat00/Glasser.git Glasser-src
+cd Glasser-src
+git checkout cf4dd165008e1913b3bd6bf0f8aa9a98ece27ce0
+git apply ../glasser-zh.patch
+git diff --stat
+cd ..
 
-echo "== 1. compile app =="
-rm -rf build
-mkdir -p "$APPEX_DIR"
-# shared/IslandAttributes.swift is compiled into BOTH binaries:
-# the app requests activities, the extension renders them.
-xcrun -sdk iphoneos swiftc -target "$TARGET" -O -parse-as-library \
-  -module-name IslandCN \
-  -framework SwiftUI -framework ActivityKit \
-  app/IslandCNApp.swift app/ContentView.swift app/ActivityManager.swift \
-  shared/IslandAttributes.swift \
-  -o "$APP_DIR/IslandCN"
+echo "== build unsigned IPA via upstream script =="
+chmod +x Glasser-src/scripts/build_ipa.sh
+(cd Glasser-src && ./scripts/build_ipa.sh)
 
-echo "== 2. compile Live Activity widget extension =="
-# -application-extension matches what Xcode passes for extension
-# targets (extension-safe API enforcement). The @main WidgetBundle
-# provides the entry point; no -e _NSExtensionMain (same as the
-# proven Subway Tools build-65 appex recipe, plus the flag).
-xcrun -sdk iphoneos swiftc -target "$TARGET" -O -parse-as-library -application-extension \
-  -module-name IslandCNWidget \
-  -framework SwiftUI -framework WidgetKit -framework ActivityKit \
-  shared/IslandAttributes.swift widget/IslandCNWidgets.swift \
-  -o "$APPEX_DIR/IslandCNWidget"
+echo "== verify package =="
+test -f Glasser-src/build/Glasser.ipa
+unzip -l Glasser-src/build/Glasser.ipa | head -40
+rm -rf verify && mkdir verify
+(cd verify && unzip -q ../Glasser-src/build/Glasser.ipa)
+APP="verify/Payload/Glasser.app"
+test -d "$APP"
+plutil -extract CFBundleIdentifier raw "$APP/Info.plist"
+plutil -extract CFBundleShortVersionString raw "$APP/Info.plist"
+plutil -extract CFBundleVersion raw "$APP/Info.plist"
+plutil -extract MinimumOSVersion raw "$APP/Info.plist" || true
+file "$APP/Glasser"
+ls "$APP" | grep -i lproj || true
+find "$APP" -path '*zh-Hans*' | head
+if [ -f "$APP/zh-Hans.lproj/Localizable.strings" ]; then
+  plutil -convert xml1 -o - "$APP/zh-Hans.lproj/Localizable.strings" > /tmp/zh.xml 2>/dev/null || cp "$APP/zh-Hans.lproj/Localizable.strings" /tmp/zh.xml
+  grep -c "应用玻璃控制" /tmp/zh.xml || true
+  grep -c "控制中心背景" /tmp/zh.xml || true
+fi
+codesign -dv "$APP" 2>&1 | head -5 || echo "no code signature (unsigned, expected)"
 
-echo "== 3. bundle resources =="
-cp app/Info.plist "$APP_DIR/Info.plist"
-cp widget/Info.plist "$APPEX_DIR/Info.plist"
-xcrun ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" --sdk iphoneos app/LaunchScreen.storyboard
-python3 -c "import base64; open('$APP_DIR/AppIcon60x60@2x.png','wb').write(base64.b64decode(open('app/icon-120.b64').read()))"
-python3 -c "import base64; open('$APP_DIR/AppIcon60x60@3x.png','wb').write(base64.b64decode(open('app/icon-180.b64').read()))"
-python3 -c "import base64; open('$APP_DIR/AppIcon1024.png','wb').write(base64.b64decode(open('app/icon-1024.b64').read()))"
-
-echo "== 4. verify bundle (fail loudly if the appex is missing) =="
-test -f "$APP_DIR/IslandCN" || { echo "ERROR: app binary missing" >&2; exit 1; }
-test -f "$APPEX_DIR/IslandCNWidget" || { echo "ERROR: widget extension binary missing" >&2; exit 1; }
-test -f "$APPEX_DIR/Info.plist" || { echo "ERROR: widget extension Info.plist missing" >&2; exit 1; }
-file "$APP_DIR/IslandCN" "$APPEX_DIR/IslandCNWidget"
-plutil -extract CFBundleIdentifier raw "$APP_DIR/Info.plist"
-plutil -extract CFBundleIdentifier raw "$APPEX_DIR/Info.plist"
-plutil -extract NSSupportsLiveActivities raw "$APP_DIR/Info.plist"
-find "$APP_DIR" -type f | sort
-
-echo "== 5. package IPA =="
-cd build
-zip -r -y "IslandCN.ipa" Payload
-ls -l "IslandCN.ipa"
-unzip -l "IslandCN.ipa"
-# Final guard: the appex MUST be inside the IPA (Live Activities
-# cannot work without it). Never ship an IPA missing the extension.
-unzip -l "IslandCN.ipa" | grep -q "PlugIns/IslandCNWidget.appex/IslandCNWidget" \
-  || { echo "ERROR: IslandCNWidget.appex missing from IPA" >&2; exit 1; }
-echo "OK: IslandCN.ipa built with IslandCNWidget.appex inside"
-
+echo "== stage artifact for IslandCN workflow =="
+mkdir -p build
+cp Glasser-src/build/Glasser.ipa build/IslandCN.ipa
+ls -lh build/IslandCN.ipa
+shasum -a 256 build/IslandCN.ipa

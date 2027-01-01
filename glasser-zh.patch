@@ -1,0 +1,331 @@
+diff --git a/lara/en.lproj/Localizable.strings b/lara/en.lproj/Localizable.strings
+index 0abb52d..e9e6c64 100644
+--- a/lara/en.lproj/Localizable.strings
++++ b/lara/en.lproj/Localizable.strings
+@@ -779,3 +779,88 @@
+ "MTE hardware: ANE-direct fallback active (socket carrier unavailable; sealed templates verified)." = "MTE hardware: ANE-direct fallback active (socket carrier unavailable; sealed templates verified).";
+ "Profile/template invariant validation failed — see log" = "Profile/template invariant validation failed — see log";
+ "Terminus profile block missing or invalid — see log" = "Terminus profile block missing or invalid — see log";
++"Reset to Defaults" = "Reset to Defaults";
++"Preset selected: %@. Tap Apply Glass Control." = "Preset selected: %@. Tap Apply Glass Control.";
++"Reflections" = "Reflections";
++"Glass Borders" = "Glass Borders";
++"Refraction (Experimental)" = "Refraction (Experimental)";
++"Refraction is experimental: it has no visible effect on some iOS versions. Reflections and Borders are verified on iOS 27." = "Refraction is experimental: it has no visible effect on some iOS versions. Reflections and Borders are verified on iOS 27.";
++"Dock Background Disabler" = "Dock Background Disabler";
++"Ready — SpringBoard RemoteCall is connected" = "Ready — SpringBoard RemoteCall is connected";
++"Running exploit… %d%%" = "Running exploit… %d%%";
++"Initializing RemoteCall…" = "Initializing RemoteCall…";
++"Exploit ready — RemoteCall not initialized" = "Exploit ready — RemoteCall not initialized";
++"Exploit not running" = "Exploit not running";
++"Applying Glass Control…" = "Applying Glass Control…";
++"Preferences: " = "Preferences: ";
++"Glass Control reset to Apple's defaults. Respring if anything still looks changed." = "Glass Control reset to Apple's defaults. Respring if anything still looks changed.";
++"Glass Control applied." = "Glass Control applied.";
++"Dock: respring to load the classic blur bar, then tap Apply again." = "Dock: respring to load the classic blur bar, then tap Apply again.";
++"Respring to refresh the system-wide Glass style switches." = "Respring to refresh the system-wide Glass style switches.";
++"EXPERIMENTAL" = "EXPERIMENTAL";
++"Custom settings" = "Custom settings";
++"Glass Control preview" = "Glass Control preview";
++"Glass recipes are applied to SpringBoard in memory and last until respring. The Glass style switches (Reflections, Refraction, Borders) and Dock classic-bar switch are saved to preferences; Reset to Defaults removes them. Only included elements are edited." = "Glass recipes are applied to SpringBoard in memory and last until respring. The Glass style switches (Reflections, Refraction, Borders) and Dock classic-bar switch are saved to preferences; Reset to Defaults removes them. Only included elements are edited.";
++"Presets only fill in the controls below — tap Apply Glass Control to use one. Stock restores Apple's recipes and removes the Glass preference keys." = "Presets only fill in the controls below — tap Apply Glass Control to use one. Stock restores Apple's recipes and removes the Glass preference keys.";
++"Blur, Transparency and Background Dimming apply to every included element unless that element has Custom settings. 100% Transparency is Apple's stock glass; lower values make it more opaque. Background Dimming adds a dark overlay. Reflections, Refraction and Borders are system-wide Liquid Glass switches." = "Blur, Transparency and Background Dimming apply to every included element unless that element has Custom settings. 100% Transparency is Apple's stock glass; lower values make it more opaque. Background Dimming adds a dark overlay. Reflections, Refraction and Borders are system-wide Liquid Glass switches.";
++"Independent of the Dock sliders below. Hides the Dock background and its shadow while keeping app icons visible. On iOS 26/27 the Dock uses Liquid Glass, which does not read CoreMaterial recipes — Glasser switches it to the classic blur bar for Dock changes, so respring, then tap Apply again to restyle or hide the bar." = "Independent of the Dock sliders below. Hides the Dock background and its shadow while keeping app icons visible. On iOS 26/27 the Dock uses Liquid Glass, which does not read CoreMaterial recipes — Glasser switches it to the classic blur bar for Dock changes, so respring, then tap Apply again to restyle or hide the bar.";
++"Turn off Apply for an element to leave it untouched (Apple's stock recipe). Custom lets one element use its own Blur, Transparency and Dimming instead of the Appearance values. Elements without a badge are supported on iOS 27. Experimental elements target recipes that are not confirmed on every iOS version." = "Turn off Apply for an element to leave it untouched (Apple's stock recipe). Custom lets one element use its own Blur, Transparency and Dimming instead of the Appearance values. Elements without a badge are supported on iOS 27. Experimental elements target recipes that are not confirmed on every iOS version.";
++"Glasser uses the ANE kernel read/write engine ported from lara-f2 to reach SpringBoard. Run the exploit, then initialize RemoteCall on SpringBoard. This is only needed once per app launch; a respring or reboot requires running it again." = "Glasser uses the ANE kernel read/write engine ported from lara-f2 to reach SpringBoard. Run the exploit, then initialize RemoteCall on SpringBoard. This is only needed once per app launch; a respring or reboot requires running it again.";
++"Presets" = "Presets";
++"Appearance" = "Appearance";
++"Dock Background" = "Dock Background";
++"Individual Controls" = "Individual Controls";
++"Setup" = "Setup";
++"Control Center Background" = "Control Center Background";
++"Control Center Buttons" = "Control Center Buttons";
++"App Folders" = "App Folders";
++"App Library" = "App Library";
++"Search Pill" = "Search Pill";
++"Apply Glass Control" = "Apply Glass Control";
++"Background Blur" = "Background Blur";
++"Transparency" = "Transparency";
++"Background Dimming" = "Background Dimming";
++"Dimming" = "Dimming";
++"Stock" = "Stock";
++"Minimal Glass" = "Minimal Glass";
++"Classic (iOS 18-inspired)" = "Classic (iOS 18-inspired)";
++"iOS 26 Beta 1" = "iOS 26 Beta 1";
++"Apple's recipes and preferences, nothing changed." = "Apple's recipes and preferences, nothing changed.";
++"Lighter blur, less shine and fewer reflections everywhere." = "Lighter blur, less shine and fewer reflections everywhere.";
++"Frosted, more opaque surfaces with a soft dim." = "Frosted, more opaque surfaces with a soft dim.";
++"Barely blurred Control Center background, stock elsewhere." = "Barely blurred Control Center background, stock elsewhere.";
++"This RemoteCall session is faulted and cannot be reused. Tap Respring, then Initialize RemoteCall again." = "This RemoteCall session is faulted and cannot be reused. Tap Respring, then Initialize RemoteCall again.";
++"Resuming…" = "Resuming…";
++"System Files" = "System Files";
++"Hide hidden files" = "Hide hidden files";
++"Display hidden files" = "Display hidden files";
++"Operation completed." = "Operation completed.";
++"Operation failed." = "Operation failed.";
++"Contents" = "Contents";
++"Unable to write file." = "Unable to write file.";
++"MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable)." = "MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable).";
++"License notices" = "License notices";
++"Glasser developer — X: @Thetechguy62893" = "Glasser developer — X: @Thetechguy62893";
++"lara-f2 fork maintainer (upstream codebase)" = "lara-f2 fork maintainer (upstream codebase)";
++"Original lara developer (main developer)" = "Original lara developer (main developer)";
++"Various bug fixes; iPad Dock (Cyanide port)" = "Various bug fixes; iPad Dock (Cyanide port)";
++"Cyanide tweak ports (AGPL-3.0)" = "Cyanide tweak ports (AGPL-3.0)";
++"cyanide-ios adaptations (StatBar, NSBar, NiceBar, SnowBoard, LiveWP)" = "cyanide-ios adaptations (StatBar, NSBar, NiceBar, SnowBoard, LiveWP)";
++"ChOma/XPF and upstream kernel research (Cyanide/Terminus credits)" = "ChOma/XPF and upstream kernel research (Cyanide/Terminus credits)";
++"Dynamic Stage inspiration for Dynamic Stage Lite" = "Dynamic Stage inspiration for Dynamic Stage Lite";
++"Gravity (Gravity Lite port)" = "Gravity (Gravity Lite port)";
++"Fluidity animation speed tweak (GPL-3.0)" = "Fluidity animation speed tweak (GPL-3.0)";
++"Cylinder-Reborn maintainer (MIT)" = "Cylinder-Reborn maintainer (MIT)";
++"Original Cylinder author (MIT)" = "Original Cylinder author (MIT)";
++"Cylinder-Reborn Lua effects contributor" = "Cylinder-Reborn Lua effects contributor";
++"Lua 5.5.1 embedded runtime (MIT)" = "Lua 5.5.1 embedded runtime (MIT)";
++"Terminus (Revealer team) ANE exploit and carriers — GPL-3.0" = "Terminus (Revealer team) ANE exploit and carriers — GPL-3.0";
++"Terminus freed-page KASLR slide resolver" = "Terminus freed-page KASLR slide resolver";
++"Terminus RemoteCall work" = "Terminus RemoteCall work";
++"Terminus ANE research" = "Terminus ANE research";
++"Terminus team effort and Zword tooling" = "Terminus team effort and Zword tooling";
++"Reverse-engineering tooling (Terminus credits)" = "Reverse-engineering tooling (Terminus credits)";
++"Cyanide-terminus Beta 5 preview — Terminus core integration, 42-bit MTE/socket/RemoteCall fixes (AGPL-3.0)" = "Cyanide-terminus Beta 5 preview — Terminus core integration, 42-bit MTE/socket/RemoteCall fixes (AGPL-3.0)";
++"libgrabkernel2 (Terminus/Cyanide credits)" = "libgrabkernel2 (Terminus/Cyanide credits)";
++"libkrw (Terminus credits)" = "libkrw (Terminus credits)";
++"Glasser is a standalone Liquid Glass tuning app by Mr. Potato (X: @Thetechguy62893, GitHub: Mr-P0tat00), built on the open-source lara-f2 codebase and distributed under GNU AGPL-3.0. Ported Cyanide feature logic/UI is AGPL-3.0 (kolbicz/Cyanide). Ported Fluidity animation-speed logic/UI is GPL-3.0 (RomashkaTea/Fluidity), based on Terminus (0xjohnny, ecc521, forcequit, htrowii, weezerOSINT, Zword, Alfie CG, opa334, wh1te4ever, Siguza as applicable). Cylinder-Reborn and original Cylinder logic, bundled Lua effect scripts, and UI are MIT (Copyright (c) 2014 Reed Weichler; Copyright (c) 2021-2026 Ryan Nair), with script credits to Beta382, JGTweaks, KnifeOfPi, Qaanol, ViktorX11, cylgom, gertab, r_idn, rweichler and supermamon. Embedded Lua 5.5.1 is Copyright (c) 1994-2026 Lua.org, PUC-Rio, MIT. Terminus (0xjohnny and contributors) ANE transport/templates and profile-invariant work are GPL-3.0; Terminus-derived files are marked in NOTICE_Terminus.txt with the full GPL-3.0 text in LICENSE_Terminus_GPL-3.0.txt. Full license texts are bundled in the app and repository (LICENSE, LICENSE_Cyanide_*.txt, LICENSE_Fluidity_GPL-3.0.txt, LICENSE_Cylinder_MIT.txt, LICENSE_Lua_MIT.txt, NOTICE_Cylinder.txt, LICENSE_Terminus_GPL-3.0.txt, NOTICE_Terminus.txt)." = "Glasser is a standalone Liquid Glass tuning app by Mr. Potato (X: @Thetechguy62893, GitHub: Mr-P0tat00), built on the open-source lara-f2 codebase and distributed under GNU AGPL-3.0. Ported Cyanide feature logic/UI is AGPL-3.0 (kolbicz/Cyanide). Ported Fluidity animation-speed logic/UI is GPL-3.0 (RomashkaTea/Fluidity), based on Terminus (0xjohnny, ecc521, forcequit, htrowii, weezerOSINT, Zword, Alfie CG, opa334, wh1te4ever, Siguza as applicable). Cylinder-Reborn and original Cylinder logic, bundled Lua effect scripts, and UI are MIT (Copyright (c) 2014 Reed Weichler; Copyright (c) 2021-2026 Ryan Nair), with script credits to Beta382, JGTweaks, KnifeOfPi, Qaanol, ViktorX11, cylgom, gertab, r_idn, rweichler and supermamon. Embedded Lua 5.5.1 is Copyright (c) 1994-2026 Lua.org, PUC-Rio, MIT. Terminus (0xjohnny and contributors) ANE transport/templates and profile-invariant work are GPL-3.0; Terminus-derived files are marked in NOTICE_Terminus.txt with the full GPL-3.0 text in LICENSE_Terminus_GPL-3.0.txt. Full license texts are bundled in the app and repository (LICENSE, LICENSE_Cyanide_*.txt, LICENSE_Fluidity_GPL-3.0.txt, LICENSE_Cylinder_MIT.txt, LICENSE_Lua_MIT.txt, NOTICE_Cylinder.txt, LICENSE_Terminus_GPL-3.0.txt, NOTICE_Terminus.txt).";
+diff --git a/lara/views/fm/DirectoryView.swift b/lara/views/fm/DirectoryView.swift
+index abf38a7..88ea91a 100644
+--- a/lara/views/fm/DirectoryView.swift
++++ b/lara/views/fm/DirectoryView.swift
+@@ -331,7 +331,7 @@ struct santanderdirview: View {
+             }
+         }
+         .alert(item: $msg) { msg in
+-            Alert(title: Text(msg.title), message: Text(msg.text), dismissButton: .default(Text("OK")))
++            Alert(title: Text(L(msg.title)), message: Text(L(msg.text)), dismissButton: .default(Text("OK")))
+         }
+         .alert("Delete", isPresented: Binding(get: { delitem != nil }, set: { if !$0 { delitem = nil } })) {
+             Button("Cancel", role: .cancel) {
+diff --git a/lara/views/fm/FileView.swift b/lara/views/fm/FileView.swift
+index 78fb777..0cb1676 100644
+--- a/lara/views/fm/FileView.swift
++++ b/lara/views/fm/FileView.swift
+@@ -107,7 +107,7 @@ struct santanderfileview: View {
+             }
+         }
+         .alert(item: $msg) { msg in
+-            Alert(title: Text(msg.title), message: Text(msg.text), dismissButton: .default(Text("OK")))
++            Alert(title: Text(L(msg.title)), message: Text(L(msg.text)), dismissButton: .default(Text("OK")))
+         }
+         .fileExporter(
+             isPresented: $showexport,
+diff --git a/lara/zh-Hans.lproj/Localizable.strings b/lara/zh-Hans.lproj/Localizable.strings
+index 87f418d..79f282f 100644
+--- a/lara/zh-Hans.lproj/Localizable.strings
++++ b/lara/zh-Hans.lproj/Localizable.strings
+@@ -304,7 +304,6 @@
+ "Get the needed hashes for Pocket Poster without the need of a PC." = "无需电脑即可获取 Pocket Poster 所需的哈希值。";
+ "GID (e.g. 501)" = "GID（例如 501）";
+ "Glitches" = "故障效果";
+-“Go back to the homepage, click Run Exploit, and then click Initialize System.” = “返回主页，点击”运行漏洞利用”，然后点击”初始化系统”。”;
+ "Go to Home" = "前往主目录";
+ "Go to Root" = "前往根目录";
+ "GPU Time" = "GPU 时间";
+@@ -776,6 +775,92 @@
+ "VFS only (skips sandbox escape)" = "仅 VFS（跳过沙盒逃逸）";
+ "MTE hardware detected: socket-carrier-only mode; ANE DMA disabled." = "检测到 MTE 硬件：仅使用套接字载体模式；已禁用 ANE DMA。";
+ "MTE hardware: socket carrier required (ANE fallback refused) — see log" = "MTE 硬件：需要套接字载体（已拒绝 ANE 回退）— 请查看日志";
+-"MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable)." = "MTE 硬件：ANE 直连回退已启用（套接字载体不可用；模板校验已通过）。";
++"MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable)." = "MTE 硬件：套接字载体不可用；ANE 回退已启用（可能不稳定）。";
+ "Profile/template invariant validation failed — see log" = "配置文件/模板不变量校验失败 — 请查看日志";
+ "Terminus profile block missing or invalid — see log" = "缺少 Terminus 配置块或配置无效 — 请查看日志";
++"Reset to Defaults" = "恢复默认设置";
++"Preset selected: %@. Tap Apply Glass Control." = "已选择预设：%@。点按“应用玻璃控制”。";
++"Reflections" = "反射";
++"Glass Borders" = "玻璃边框";
++"Refraction (Experimental)" = "折射（实验性）";
++"Refraction is experimental: it has no visible effect on some iOS versions. Reflections and Borders are verified on iOS 27." = "折射为实验性功能：在某些 iOS 版本上没有可见效果。反射和边框已在 iOS 27 上验证。";
++"Dock Background Disabler" = "禁用 Dock 背景";
++"Ready — SpringBoard RemoteCall is connected" = "已就绪 — SpringBoard RemoteCall 已连接";
++"Running exploit… %d%%" = "正在运行漏洞利用… %d%%";
++"Initializing RemoteCall…" = "正在初始化 RemoteCall…";
++"Exploit ready — RemoteCall not initialized" = "漏洞利用已就绪 — RemoteCall 尚未初始化";
++"Exploit not running" = "漏洞利用未运行";
++"Applying Glass Control…" = "正在应用玻璃控制…";
++"Preferences: " = "偏好设置：";
++"Glass Control reset to Apple's defaults. Respring if anything still looks changed." = "玻璃控制已恢复为 Apple 默认设置。如果仍有界面看起来已更改，请注销（Respring）。";
++"Glass Control applied." = "玻璃控制已应用。";
++"Dock: respring to load the classic blur bar, then tap Apply again." = "Dock：请注销（Respring）以加载经典模糊栏，然后再次点按“应用”。";
++"Respring to refresh the system-wide Glass style switches." = "请注销（Respring）以刷新全系统的玻璃样式开关。";
++"EXPERIMENTAL" = "实验性";
++"Custom settings" = "自定义设置";
++"Glass Control preview" = "玻璃控制预览";
++"Glass recipes are applied to SpringBoard in memory and last until respring. The Glass style switches (Reflections, Refraction, Borders) and Dock classic-bar switch are saved to preferences; Reset to Defaults removes them. Only included elements are edited." = "玻璃配方会应用到 SpringBoard 内存中，注销（Respring）后失效。玻璃样式开关（反射、折射、边框）和 Dock 经典栏开关会保存到偏好设置；“恢复默认设置”会将其移除。只有已包含的元素会被修改。";
++"Presets only fill in the controls below — tap Apply Glass Control to use one. Stock restores Apple's recipes and removes the Glass preference keys." = "预设只会填入下方控件——点按“应用玻璃控制”才会生效。“原版”会恢复 Apple 的配方并移除玻璃偏好设置键。";
++"Blur, Transparency and Background Dimming apply to every included element unless that element has Custom settings. 100% Transparency is Apple's stock glass; lower values make it more opaque. Background Dimming adds a dark overlay. Reflections, Refraction and Borders are system-wide Liquid Glass switches." = "模糊、透明度和背景变暗适用于每个已包含的元素，除非该元素启用了自定义设置。透明度 100% 是 Apple 原版玻璃；数值越低越不透明。背景变暗会添加深色叠加层。反射、折射和边框是全系统的 Liquid Glass 开关。";
++"Independent of the Dock sliders below. Hides the Dock background and its shadow while keeping app icons visible. On iOS 26/27 the Dock uses Liquid Glass, which does not read CoreMaterial recipes — Glasser switches it to the classic blur bar for Dock changes, so respring, then tap Apply again to restyle or hide the bar." = "与下方 Dock 滑杆相互独立。隐藏 Dock 背景及其阴影，同时保持应用图标可见。在 iOS 26/27 上，Dock 使用 Liquid Glass，不读取 CoreMaterial 配方——Glasser 会将其切换为经典模糊栏以便修改 Dock，因此请先注销（Respring），然后再次点按“应用”来重新设置或隐藏该栏。";
++"Turn off Apply for an element to leave it untouched (Apple's stock recipe). Custom lets one element use its own Blur, Transparency and Dimming instead of the Appearance values. Elements without a badge are supported on iOS 27. Experimental elements target recipes that are not confirmed on every iOS version." = "关闭某个元素的“应用”可保持其不变（Apple 原版配方）。“自定义”可让单个元素使用自己的模糊、透明度和变暗设置，而不是“外观”中的数值。没有徽标的元素在 iOS 27 上受支持。实验性元素针对的是尚未在每个 iOS 版本上确认的配方。";
++"Glasser uses the ANE kernel read/write engine ported from lara-f2 to reach SpringBoard. Run the exploit, then initialize RemoteCall on SpringBoard. This is only needed once per app launch; a respring or reboot requires running it again." = "Glasser 使用从 lara-f2 移植的 ANE 内核读写引擎来访问 SpringBoard。先运行漏洞利用，然后在 SpringBoard 上初始化 RemoteCall。每次启动应用只需执行一次；注销（Respring）或重启后需要重新运行。";
++"Presets" = "预设";
++"Appearance" = "外观";
++"Dock Background" = "Dock 背景";
++"Individual Controls" = "单独控制";
++"Setup" = "准备工作";
++"Control Center Background" = "控制中心背景";
++"Control Center Buttons" = "控制中心按钮";
++"App Folders" = "App 文件夹";
++"App Library" = "App 资源库";
++"Search Pill" = "搜索胶囊";
++"Apply Glass Control" = "应用玻璃控制";
++"Background Blur" = "背景模糊";
++"Transparency" = "透明度";
++"Background Dimming" = "背景变暗";
++"Dimming" = "变暗";
++"Stock" = "原版";
++"Minimal Glass" = "极简玻璃";
++"Classic (iOS 18-inspired)" = "经典（iOS 18 风格）";
++"iOS 26 Beta 1" = "iOS 26 Beta 1";
++"Apple's recipes and preferences, nothing changed." = "Apple 的配方和偏好设置，不作任何更改。";
++"Lighter blur, less shine and fewer reflections everywhere." = "全局更轻的模糊、更少的光泽和更少的反射。";
++"Frosted, more opaque surfaces with a soft dim." = "磨砂、更不透明的表面，带柔和变暗。";
++"Barely blurred Control Center background, stock elsewhere." = "控制中心背景几乎不模糊，其余保持原版。";
++"This RemoteCall session is faulted and cannot be reused. Tap Respring, then Initialize RemoteCall again." = "此 RemoteCall 会话已损坏，无法重复使用。请点按“注销（Respring）”，然后重新初始化 RemoteCall。";
++"Resuming…" = "正在恢复…";
++"System Files" = "系统文件";
++"Hide hidden files" = "不显示隐藏文件";
++"Display hidden files" = "显示隐藏文件";
++"Operation completed." = "操作已完成。";
++"Operation failed." = "操作失败。";
++"Contents" = "内容";
++"Unable to write file." = "无法写入文件。";
++"Go back to the homepage, click Run Exploit, and then click Initialize System." = "返回主页，点击“运行漏洞利用”，然后点击“初始化系统”。";
++"MTE hardware: ANE-direct fallback active (socket carrier unavailable; sealed templates verified)." = "MTE 硬件：ANE 直连回退已启用（套接字载体不可用；密封模板已验证）。";
++"License notices" = "许可证声明";
++"Glasser developer — X: @Thetechguy62893" = "Glasser 开发者 — X：@Thetechguy62893";
++"lara-f2 fork maintainer (upstream codebase)" = "lara-f2 分支维护者（上游代码库）";
++"Original lara developer (main developer)" = "lara 原开发者（主要开发者）";
++"Various bug fixes; iPad Dock (Cyanide port)" = "各种错误修复；iPad Dock（Cyanide 移植）";
++"Cyanide tweak ports (AGPL-3.0)" = "Cyanide 调整移植（AGPL-3.0）";
++"cyanide-ios adaptations (StatBar, NSBar, NiceBar, SnowBoard, LiveWP)" = "cyanide-ios 适配（StatBar、NSBar、NiceBar、SnowBoard、LiveWP）";
++"ChOma/XPF and upstream kernel research (Cyanide/Terminus credits)" = "ChOma/XPF 与上游内核研究（Cyanide/Terminus 致谢）";
++"Dynamic Stage inspiration for Dynamic Stage Lite" = "Dynamic Stage Lite 的 Dynamic Stage 灵感来源";
++"Gravity (Gravity Lite port)" = "Gravity（Gravity Lite 移植）";
++"Fluidity animation speed tweak (GPL-3.0)" = "Fluidity 动画速度调整（GPL-3.0）";
++"Cylinder-Reborn maintainer (MIT)" = "Cylinder-Reborn 维护者（MIT）";
++"Original Cylinder author (MIT)" = "Cylinder 原作者（MIT）";
++"Cylinder-Reborn Lua effects contributor" = "Cylinder-Reborn Lua 效果贡献者";
++"Lua 5.5.1 embedded runtime (MIT)" = "Lua 5.5.1 嵌入式运行时（MIT）";
++"Terminus (Revealer team) ANE exploit and carriers — GPL-3.0" = "Terminus（Revealer 团队）ANE 漏洞利用与载体 — GPL-3.0";
++"Terminus freed-page KASLR slide resolver" = "Terminus 已释放页面 KASLR 滑动解析器";
++"Terminus RemoteCall work" = "Terminus RemoteCall 相关工作";
++"Terminus ANE research" = "Terminus ANE 研究";
++"Terminus team effort and Zword tooling" = "Terminus 团队工作与 Zword 工具";
++"Reverse-engineering tooling (Terminus credits)" = "逆向工程工具（Terminus 致谢）";
++"Cyanide-terminus Beta 5 preview — Terminus core integration, 42-bit MTE/socket/RemoteCall fixes (AGPL-3.0)" = "Cyanide-terminus Beta 5 预览 — Terminus 核心集成、42 位 MTE/套接字/RemoteCall 修复（AGPL-3.0）";
++"libgrabkernel2 (Terminus/Cyanide credits)" = "libgrabkernel2（Terminus/Cyanide 致谢）";
++"libkrw (Terminus credits)" = "libkrw（Terminus 致谢）";
++"Glasser is a standalone Liquid Glass tuning app by Mr. Potato (X: @Thetechguy62893, GitHub: Mr-P0tat00), built on the open-source lara-f2 codebase and distributed under GNU AGPL-3.0. Ported Cyanide feature logic/UI is AGPL-3.0 (kolbicz/Cyanide). Ported Fluidity animation-speed logic/UI is GPL-3.0 (RomashkaTea/Fluidity), based on Terminus (0xjohnny, ecc521, forcequit, htrowii, weezerOSINT, Zword, Alfie CG, opa334, wh1te4ever, Siguza as applicable). Cylinder-Reborn and original Cylinder logic, bundled Lua effect scripts, and UI are MIT (Copyright (c) 2014 Reed Weichler; Copyright (c) 2021-2026 Ryan Nair), with script credits to Beta382, JGTweaks, KnifeOfPi, Qaanol, ViktorX11, cylgom, gertab, r_idn, rweichler and supermamon. Embedded Lua 5.5.1 is Copyright (c) 1994-2026 Lua.org, PUC-Rio, MIT. Terminus (0xjohnny and contributors) ANE transport/templates and profile-invariant work are GPL-3.0; Terminus-derived files are marked in NOTICE_Terminus.txt with the full GPL-3.0 text in LICENSE_Terminus_GPL-3.0.txt. Full license texts are bundled in the app and repository (LICENSE, LICENSE_Cyanide_*.txt, LICENSE_Fluidity_GPL-3.0.txt, LICENSE_Cylinder_MIT.txt, LICENSE_Lua_MIT.txt, NOTICE_Cylinder.txt, LICENSE_Terminus_GPL-3.0.txt, NOTICE_Terminus.txt)." = "Glasser 是 Mr. Potato（X：@Thetechguy62893，GitHub：Mr-P0tat00）开发的独立 Liquid Glass 调节应用，基于开源 lara-f2 代码库构建，以 GNU AGPL-3.0 分发。移植的 Cyanide 功能逻辑/界面为 AGPL-3.0（kolbicz/Cyanide）。移植的 Fluidity 动画速度逻辑/界面为 GPL-3.0（RomashkaTea/Fluidity），基于 Terminus（0xjohnny、ecc521、forcequit、htrowii、weezerOSINT、Zword、Alfie CG、opa334、wh1te4ever、Siguza，视适用情况）。Cylinder-Reborn 与原版 Cylinder 的逻辑、内置 Lua 效果脚本和界面为 MIT（Copyright (c) 2014 Reed Weichler；Copyright (c) 2021-2026 Ryan Nair），脚本致谢 Beta382、JGTweaks、KnifeOfPi、Qaanol、ViktorX11、cylgom、gertab、r_idn、rweichler 和 supermamon。内置 Lua 5.5.1 为 Copyright (c) 1994-2026 Lua.org, PUC-Rio，MIT。Terminus（0xjohnny 及贡献者）的 ANE 传输/模板与配置不变量相关工作为 GPL-3.0；源自 Terminus 的文件在 NOTICE_Terminus.txt 中标明，GPL-3.0 全文见 LICENSE_Terminus_GPL-3.0.txt。完整许可证文本已随应用和仓库提供（LICENSE、LICENSE_Cyanide_*.txt、LICENSE_Fluidity_GPL-3.0.txt、LICENSE_Cylinder_MIT.txt、LICENSE_Lua_MIT.txt、NOTICE_Cylinder.txt、LICENSE_Terminus_GPL-3.0.txt、NOTICE_Terminus.txt）。";
+diff --git a/lara/zh-Hant.lproj/Localizable.strings b/lara/zh-Hant.lproj/Localizable.strings
+index f12e344..10a69e5 100644
+--- a/lara/zh-Hant.lproj/Localizable.strings
++++ b/lara/zh-Hant.lproj/Localizable.strings
+@@ -304,7 +304,6 @@
+ "Get the needed hashes for Pocket Poster without the need of a PC." = "無需電腦即可獲取 Pocket Poster 所需的雜湊值。";
+ "GID (e.g. 501)" = "GID（例如 501）";
+ "Glitches" = "故障效果";
+-“Go back to the homepage, click Run Exploit, and then click Initialize System.” = “返回主頁，點擊”執行漏洞利用”，然後點擊”初始化系統”。”;
+ "Go to Home" = "前往主目錄";
+ "Go to Root" = "前往根目錄";
+ "GPU Time" = "GPU 時間";
+@@ -776,6 +775,92 @@
+ "VFS only (skips sandbox escape)" = "僅 VFS（略過沙盒逃逸）";
+ "MTE hardware detected: socket-carrier-only mode; ANE DMA disabled." = "偵測到 MTE 硬體：僅使用通訊端載體模式；已停用 ANE DMA。";
+ "MTE hardware: socket carrier required (ANE fallback refused) — see log" = "MTE 硬體：需要通訊端載體（已拒絕 ANE 回退）— 請查看日誌";
+-"MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable)." = "MTE 硬體：ANE 直連回退已啟用（通訊端載體不可用；模板驗證已通過）。";
++"MTE hardware: socket carrier unavailable; ANE fallback active (may be unstable)." = "MTE 硬體：通訊端載體不可用；ANE 回退已啟用（可能不穩定）。";
+ "Profile/template invariant validation failed — see log" = "設定檔/模板不變量驗證失敗 — 請查看日誌";
+ "Terminus profile block missing or invalid — see log" = "缺少 Terminus 設定區塊或設定無效 — 請查看日誌";
++"Reset to Defaults" = "恢復預設設定";
++"Preset selected: %@. Tap Apply Glass Control." = "已選擇預設：%@。點按「套用玻璃控制」。";
++"Reflections" = "反射";
++"Glass Borders" = "玻璃邊框";
++"Refraction (Experimental)" = "折射（實驗性）";
++"Refraction is experimental: it has no visible effect on some iOS versions. Reflections and Borders are verified on iOS 27." = "折射為實驗性功能：在某些 iOS 版本上沒有可見效果。反射和邊框已在 iOS 27 上驗證。";
++"Dock Background Disabler" = "停用 Dock 背景";
++"Ready — SpringBoard RemoteCall is connected" = "已就緒 — SpringBoard RemoteCall 已連接";
++"Running exploit… %d%%" = "正在執行漏洞利用… %d%%";
++"Initializing RemoteCall…" = "正在初始化 RemoteCall…";
++"Exploit ready — RemoteCall not initialized" = "漏洞利用已就緒 — RemoteCall 尚未初始化";
++"Exploit not running" = "漏洞利用未執行";
++"Applying Glass Control…" = "正在套用玻璃控制…";
++"Preferences: " = "偏好設定：";
++"Glass Control reset to Apple's defaults. Respring if anything still looks changed." = "玻璃控制已恢復為 Apple 預設設定。如果仍有介面看起來已變更，請重新啟動 SpringBoard（Respring）。";
++"Glass Control applied." = "玻璃控制已套用。";
++"Dock: respring to load the classic blur bar, then tap Apply again." = "Dock：請重新啟動 SpringBoard（Respring）以載入經典模糊列，然後再次點按「套用」。";
++"Respring to refresh the system-wide Glass style switches." = "請重新啟動 SpringBoard（Respring）以重新整理全系統的玻璃樣式開關。";
++"EXPERIMENTAL" = "實驗性";
++"Custom settings" = "自訂設定";
++"Glass Control preview" = "玻璃控制預覽";
++"Glass recipes are applied to SpringBoard in memory and last until respring. The Glass style switches (Reflections, Refraction, Borders) and Dock classic-bar switch are saved to preferences; Reset to Defaults removes them. Only included elements are edited." = "玻璃配方會套用到 SpringBoard 記憶體中，重新啟動 SpringBoard（Respring）後失效。玻璃樣式開關（反射、折射、邊框）和 Dock 經典列開關會儲存到偏好設定；「恢復預設設定」會將其移除。只有已包含的元素會被修改。";
++"Presets only fill in the controls below — tap Apply Glass Control to use one. Stock restores Apple's recipes and removes the Glass preference keys." = "預設只會填入下方控制項——點按「套用玻璃控制」才會生效。「原版」會恢復 Apple 的配方並移除玻璃偏好設定鍵。";
++"Blur, Transparency and Background Dimming apply to every included element unless that element has Custom settings. 100% Transparency is Apple's stock glass; lower values make it more opaque. Background Dimming adds a dark overlay. Reflections, Refraction and Borders are system-wide Liquid Glass switches." = "模糊、透明度和背景變暗適用於每個已包含的元素，除非該元素啟用了自訂設定。透明度 100% 是 Apple 原版玻璃；數值越低越不透明。背景變暗會新增深色疊加層。反射、折射和邊框是全系統的 Liquid Glass 開關。";
++"Independent of the Dock sliders below. Hides the Dock background and its shadow while keeping app icons visible. On iOS 26/27 the Dock uses Liquid Glass, which does not read CoreMaterial recipes — Glasser switches it to the classic blur bar for Dock changes, so respring, then tap Apply again to restyle or hide the bar." = "與下方 Dock 滑桿相互獨立。隱藏 Dock 背景及其陰影，同時保持 App 圖示可見。在 iOS 26/27 上，Dock 使用 Liquid Glass，不讀取 CoreMaterial 配方——Glasser 會將其切換為經典模糊列以便修改 Dock，因此請先重新啟動 SpringBoard（Respring），然後再次點按「套用」來重新設定或隱藏該列。";
++"Turn off Apply for an element to leave it untouched (Apple's stock recipe). Custom lets one element use its own Blur, Transparency and Dimming instead of the Appearance values. Elements without a badge are supported on iOS 27. Experimental elements target recipes that are not confirmed on every iOS version." = "關閉某個元素的「套用」可保持其不變（Apple 原版配方）。「自訂」可讓單個元素使用自己的模糊、透明度和變暗設定，而不是「外觀」中的數值。沒有徽章的元素在 iOS 27 上受支援。實驗性元素針對的是尚未在每個 iOS 版本上確認的配方。";
++"Glasser uses the ANE kernel read/write engine ported from lara-f2 to reach SpringBoard. Run the exploit, then initialize RemoteCall on SpringBoard. This is only needed once per app launch; a respring or reboot requires running it again." = "Glasser 使用從 lara-f2 移植的 ANE 核心讀寫引擎來存取 SpringBoard。先執行漏洞利用，然後在 SpringBoard 上初始化 RemoteCall。每次啟動 App 只需執行一次；重新啟動 SpringBoard（Respring）或重新開機後需要重新執行。";
++"Presets" = "預設";
++"Appearance" = "外觀";
++"Dock Background" = "Dock 背景";
++"Individual Controls" = "個別控制";
++"Setup" = "準備工作";
++"Control Center Background" = "控制中心背景";
++"Control Center Buttons" = "控制中心按鈕";
++"App Folders" = "App 資料夾";
++"App Library" = "App 資料庫";
++"Search Pill" = "搜尋膠囊";
++"Apply Glass Control" = "套用玻璃控制";
++"Background Blur" = "背景模糊";
++"Transparency" = "透明度";
++"Background Dimming" = "背景變暗";
++"Dimming" = "變暗";
++"Stock" = "原版";
++"Minimal Glass" = "極簡玻璃";
++"Classic (iOS 18-inspired)" = "經典（iOS 18 風格）";
++"iOS 26 Beta 1" = "iOS 26 Beta 1";
++"Apple's recipes and preferences, nothing changed." = "Apple 的配方和偏好設定，不作任何變更。";
++"Lighter blur, less shine and fewer reflections everywhere." = "全域更輕的模糊、更少的光澤和更少的反射。";
++"Frosted, more opaque surfaces with a soft dim." = "磨砂、更不透明的表面，帶柔和變暗。";
++"Barely blurred Control Center background, stock elsewhere." = "控制中心背景幾乎不模糊，其餘保持原版。";
++"This RemoteCall session is faulted and cannot be reused. Tap Respring, then Initialize RemoteCall again." = "此 RemoteCall 工作階段已損壞，無法重複使用。請點按「重新啟動 SpringBoard（Respring）」，然後重新初始化 RemoteCall。";
++"Resuming…" = "正在恢復…";
++"System Files" = "系統檔案";
++"Hide hidden files" = "不顯示隱藏檔案";
++"Display hidden files" = "顯示隱藏檔案";
++"Operation completed." = "操作已完成。";
++"Operation failed." = "操作失敗。";
++"Contents" = "內容";
++"Unable to write file." = "無法寫入檔案。";
++"Go back to the homepage, click Run Exploit, and then click Initialize System." = "返回主頁，點按「執行漏洞利用」，然後點按「初始化系統」。";
++"MTE hardware: ANE-direct fallback active (socket carrier unavailable; sealed templates verified)." = "MTE 硬體：ANE 直連回退已啟用（通訊端載體不可用；密封模板已驗證）。";
++"License notices" = "授權聲明";
++"Glasser developer — X: @Thetechguy62893" = "Glasser 開發者 — X：@Thetechguy62893";
++"lara-f2 fork maintainer (upstream codebase)" = "lara-f2 分支維護者（上游程式碼庫）";
++"Original lara developer (main developer)" = "lara 原開發者（主要開發者）";
++"Various bug fixes; iPad Dock (Cyanide port)" = "各種錯誤修復；iPad Dock（Cyanide 移植）";
++"Cyanide tweak ports (AGPL-3.0)" = "Cyanide 調整移植（AGPL-3.0）";
++"cyanide-ios adaptations (StatBar, NSBar, NiceBar, SnowBoard, LiveWP)" = "cyanide-ios 適配（StatBar、NSBar、NiceBar、SnowBoard、LiveWP）";
++"ChOma/XPF and upstream kernel research (Cyanide/Terminus credits)" = "ChOma/XPF 與上游核心研究（Cyanide/Terminus 致謝）";
++"Dynamic Stage inspiration for Dynamic Stage Lite" = "Dynamic Stage Lite 的 Dynamic Stage 靈感來源";
++"Gravity (Gravity Lite port)" = "Gravity（Gravity Lite 移植）";
++"Fluidity animation speed tweak (GPL-3.0)" = "Fluidity 動畫速度調整（GPL-3.0）";
++"Cylinder-Reborn maintainer (MIT)" = "Cylinder-Reborn 維護者（MIT）";
++"Original Cylinder author (MIT)" = "Cylinder 原作者（MIT）";
++"Cylinder-Reborn Lua effects contributor" = "Cylinder-Reborn Lua 效果貢獻者";
++"Lua 5.5.1 embedded runtime (MIT)" = "Lua 5.5.1 嵌入式執行階段（MIT）";
++"Terminus (Revealer team) ANE exploit and carriers — GPL-3.0" = "Terminus（Revealer 團隊）ANE 漏洞利用與載體 — GPL-3.0";
++"Terminus freed-page KASLR slide resolver" = "Terminus 已釋放頁面 KASLR 滑動解析器";
++"Terminus RemoteCall work" = "Terminus RemoteCall 相關工作";
++"Terminus ANE research" = "Terminus ANE 研究";
++"Terminus team effort and Zword tooling" = "Terminus 團隊工作與 Zword 工具";
++"Reverse-engineering tooling (Terminus credits)" = "逆向工程工具（Terminus 致謝）";
++"Cyanide-terminus Beta 5 preview — Terminus core integration, 42-bit MTE/socket/RemoteCall fixes (AGPL-3.0)" = "Cyanide-terminus Beta 5 預覽 — Terminus 核心整合、42 位元 MTE/通訊端/RemoteCall 修復（AGPL-3.0）";
++"libgrabkernel2 (Terminus/Cyanide credits)" = "libgrabkernel2（Terminus/Cyanide 致謝）";
++"libkrw (Terminus credits)" = "libkrw（Terminus 致謝）";
++"Glasser is a standalone Liquid Glass tuning app by Mr. Potato (X: @Thetechguy62893, GitHub: Mr-P0tat00), built on the open-source lara-f2 codebase and distributed under GNU AGPL-3.0. Ported Cyanide feature logic/UI is AGPL-3.0 (kolbicz/Cyanide). Ported Fluidity animation-speed logic/UI is GPL-3.0 (RomashkaTea/Fluidity), based on Terminus (0xjohnny, ecc521, forcequit, htrowii, weezerOSINT, Zword, Alfie CG, opa334, wh1te4ever, Siguza as applicable). Cylinder-Reborn and original Cylinder logic, bundled Lua effect scripts, and UI are MIT (Copyright (c) 2014 Reed Weichler; Copyright (c) 2021-2026 Ryan Nair), with script credits to Beta382, JGTweaks, KnifeOfPi, Qaanol, ViktorX11, cylgom, gertab, r_idn, rweichler and supermamon. Embedded Lua 5.5.1 is Copyright (c) 1994-2026 Lua.org, PUC-Rio, MIT. Terminus (0xjohnny and contributors) ANE transport/templates and profile-invariant work are GPL-3.0; Terminus-derived files are marked in NOTICE_Terminus.txt with the full GPL-3.0 text in LICENSE_Terminus_GPL-3.0.txt. Full license texts are bundled in the app and repository (LICENSE, LICENSE_Cyanide_*.txt, LICENSE_Fluidity_GPL-3.0.txt, LICENSE_Cylinder_MIT.txt, LICENSE_Lua_MIT.txt, NOTICE_Cylinder.txt, LICENSE_Terminus_GPL-3.0.txt, NOTICE_Terminus.txt)." = "Glasser 是 Mr. Potato（X：@Thetechguy62893，GitHub：Mr-P0tat00）開發的獨立 Liquid Glass 調節 App，基於開源 lara-f2 程式碼庫建置，以 GNU AGPL-3.0 散布。移植的 Cyanide 功能邏輯/介面為 AGPL-3.0（kolbicz/Cyanide）。移植的 Fluidity 動畫速度邏輯/介面為 GPL-3.0（RomashkaTea/Fluidity），基於 Terminus（0xjohnny、ecc521、forcequit、htrowii、weezerOSINT、Zword、Alfie CG、opa334、wh1te4ever、Siguza，視適用情況）。Cylinder-Reborn 與原版 Cylinder 的邏輯、內置 Lua 效果腳本和介面為 MIT（Copyright (c) 2014 Reed Weichler；Copyright (c) 2021-2026 Ryan Nair），腳本致謝 Beta382、JGTweaks、KnifeOfPi、Qaanol、ViktorX11、cylgom、gertab、r_idn、rweichler 和 supermamon。內置 Lua 5.5.1 為 Copyright (c) 1994-2026 Lua.org, PUC-Rio，MIT。Terminus（0xjohnny 及貢獻者）的 ANE 傳輸/模板與設定不變量相關工作為 GPL-3.0；源自 Terminus 的檔案在 NOTICE_Terminus.txt 中標明，GPL-3.0 全文見 LICENSE_Terminus_GPL-3.0.txt。完整授權文字已隨 App 和儲存庫提供（LICENSE、LICENSE_Cyanide_*.txt、LICENSE_Fluidity_GPL-3.0.txt、LICENSE_Cylinder_MIT.txt、LICENSE_Lua_MIT.txt、NOTICE_Cylinder.txt、LICENSE_Terminus_GPL-3.0.txt、NOTICE_Terminus.txt）。";
