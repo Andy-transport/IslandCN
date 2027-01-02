@@ -36436,7 +36436,7 @@ index e25be26..b9c8aee 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..b569b80 100644
+index 14457a0..a22783b 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
 @@ -12,7 +12,7 @@
@@ -36483,7 +36483,7 @@ index 14457a0..b569b80 100644
 +        cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(@"Adjust parameters");
 +        UISwitch *sw = [UISwitch new]; sw.on = _showParams; sw.accessibilityLabel = cell.textLabel.text;
 +        __weak typeof(self) me = self;
-+        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { typeof(me) strong = me; if (!strong) return;
++        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { typeof(self) strong = me; if (!strong) return;
 +            strong->_showParams = ((UISwitch *)a.sender).on;
 +            [NSUserDefaults.standardUserDefaults setBool:strong->_showParams forKey:[@"showParams." stringByAppendingString:strong->_tweak]];
 +            [strong.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationAutomatic]; }] forControlEvents:UIControlEventValueChanged];
