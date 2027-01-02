@@ -58,10 +58,10 @@ index 747a14d..2fc73ab 100644
      if (!a.path.length) return T(@"This app is not installed.");
      if (!a.container.length) return T(@"Apps that come with iOS are not supported.");
 diff --git a/jinsb/AppsUI.m b/jinsb/AppsUI.m
-index 76405f9..26accbe 100644
+index 76405f9..aaef8c6 100644
 --- a/jinsb/AppsUI.m
 +++ b/jinsb/AppsUI.m
-@@ -35,7 +35,7 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
+@@ -35,13 +35,14 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
  - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
  - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s ? 1 : MAX(_tweaks.count, 1); }
  - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s ? nil : T(@"Tweaks"); }
@@ -70,6 +70,49 @@ index 76405f9..26accbe 100644
  - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
      UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
      if (ip.section) {
+         BOOL on = app_is_running_tweaks(_bundle); cell.textLabel.textAlignment = NSTextAlignmentCenter; cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+         cell.textLabel.text = _busy ? T(@"Injecting…") : on ? T(@"Open") : T(@"Inject"); cell.textLabel.textColor = _busy ? UIColor.secondaryLabelColor : self.view.tintColor; return cell; }
+     if (!_tweaks.count) { cell.textLabel.text = T(@"No tweak for this app is installed"); cell.textLabel.textColor = UIColor.secondaryLabelColor; cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
++    if (ip.row >= (NSInteger)_tweaks.count) { cell.textLabel.text = T(@"No tweak for this app is installed"); cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
+     NSDictionary *p = _tweaks[ip.row]; NSString *identifier = p[@"id"]; BOOL settings = prefs_schema(identifier).count > 0;
+     cell.textLabel.text = p[@"name"] ?: identifier; cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", p[@"version"] ?: @"", settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""]; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+     cell.selectionStyle = settings ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+@@ -52,7 +53,7 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
+ }
+ - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+     [tv deselectRowAtIndexPath:ip animated:YES];
+-    if (!ip.section) { if (!_tweaks.count) return; NSDictionary *p = _tweaks[ip.row]; if (!prefs_schema(p[@"id"]).count) return;
++    if (!ip.section) { if (ip.row >= (NSInteger)_tweaks.count) return; NSDictionary *p = _tweaks[ip.row]; if (!prefs_schema(p[@"id"]).count) return;
+         TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:p[@"id"]]; page.title = p[@"name"] ?: p[@"id"]; [self.navigationController pushViewController:page animated:YES]; return; }
+     if (_busy) return; _busy = YES; [self reload];
+     app_inject(_bundle, ^(NSString *error) { self->_busy = NO; [self reload]; if (!error) return;
+@@ -61,7 +62,7 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
+ }
+ - (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return !ip.section && _tweaks.count; }
+ - (UISwipeActionsConfiguration *)tableView:(UITableView *)tv trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)ip {
+-    if (ip.section || !_tweaks.count) return nil; NSString *identifier = _tweaks[ip.row][@"id"];
++    if (ip.section || ip.row >= (NSInteger)_tweaks.count) return nil; NSString *identifier = _tweaks[ip.row][@"id"];
+     return [UISwipeActionsConfiguration configurationWithActions:@[[UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:T(@"Remove") handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) { sources_uninstall(identifier); done(YES); }]]];
+ }
+ @end
+@@ -87,13 +88,15 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
+ - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s ? (_others.count ? T(@"Other apps") : nil) : T(@"With tweaks"); }
+ - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return s ? nil : !g_rl_ready ? T(@"Tap Inject on the Log tab first.") : _with.count ? nil : T(@"Tweaks for apps come from the Sources tab."); }
+ - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+-    TargetApp *a = (ip.section ? _others : _with)[ip.row]; UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
++    NSArray<TargetApp *> *list = ip.section ? _others : _with; if (ip.row >= (NSInteger)list.count) return [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
++    TargetApp *a = list[ip.row]; UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+     cell.textLabel.text = a.name; __weak UITableViewCell *shown = cell; cell.imageView.image = app_icon(a.bundle, ^(UIImage *i) { shown.imageView.image = i; }); cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+     if (!ip.section) { NSMutableArray *names = [NSMutableArray array]; for (NSDictionary *p in app_tweaks(a.bundle)) [names addObject:p[@"name"] ?: p[@"id"]];
+         cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", [names componentsJoinedByString:@", "], app_is_running_tweaks(a.bundle) ? [@" · " stringByAppendingString:T(@"running")] : @""]; }
+     return cell;
+ }
+ - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+-    TargetApp *a = (ip.section ? _others : _with)[ip.row]; [self.navigationController pushViewController:[[AppPageController alloc] initWithBundle:a.bundle name:a.name] animated:YES];
++    NSArray<TargetApp *> *list = ip.section ? _others : _with; if (ip.row >= (NSInteger)list.count) return;
++    TargetApp *a = list[ip.row]; [self.navigationController pushViewController:[[AppPageController alloc] initWithBundle:a.bundle name:a.name] animated:YES];
+ }
+ @end
 diff --git a/jinsb/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png b/jinsb/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
 index a1c8d5c818b7d7d17f8fa59fbbc965b8394c475d..46eab1da074463fd0d3228ff6eb86a4ded8886c3 100644
 GIT binary patch
@@ -36297,7 +36340,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/jinsb/Hook.m b/jinsb/Hook.m
-index 9bcdcdd..d3e1d5e 100644
+index 9bcdcdd..bf48436 100644
 --- a/jinsb/Hook.m
 +++ b/jinsb/Hook.m
 @@ -587,14 +587,14 @@ static void *deadman_main(void *unused) {
@@ -36305,7 +36348,7 @@ index 9bcdcdd..d3e1d5e 100644
          if (g_frozen) { usleep(100000); up_prev = 0; continue; }
          double up0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 -        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), ~0ull, 0);
-+        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), ~0ull, 0);
++        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), ~0ull, 0);   // 20 s: Low Power Mode throttles this app; a late beat must not open the gate under live hooks
          double up1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9, all1 = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e9;
          if (g_armed && *(volatile uint8_t *)(g_pumpB.L + DM_MARK)) {
              if (up_prev) rl_log(@"[HOOK] SpringBoard had opened the gate while this app was not answering - closing it again (this beat %.1f s after the last one, %.1f s of them waiting for the pump; the device slept %.1f s in between)", up1 - up_prev, up1 - up0, (all1 - all_prev) - (up1 - up_prev));
@@ -36313,7 +36356,7 @@ index 9bcdcdd..d3e1d5e 100644
              rearm_all(); }
          up_prev = up1; all_prev = all1;
 -        sleep(1);
-+        sleep(3);   // heat/stutter: heartbeat every 3 s (deadline 10 s) cuts pump wakeups; the gate opens a little later if this app hangs
++        sleep(3);   // heat/stutter: heartbeat every 3 s (deadline 20 s) cuts pump wakeups; the gate opens a little later if this app hangs
      }
      return NULL;
  }
@@ -36322,10 +36365,19 @@ index 9bcdcdd..d3e1d5e 100644
          rl_c("dispatch_set_context", 2, src, master);
          rl_c("dispatch_source_set_event_handler_f", 2, src, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP)));
 -        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
-+        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
++        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
          // The end of this app is noticed at once: a process source runs the same list, then answers the exception this app
          // was working on (which the timer must not do: this app may only be slow, and its own answer still come).
          uint64_t gone = rl_m_retained(rl_class("NSMutableArray"), "array", 0), ps = gone ? rl_c("dispatch_source_create", 4, pump_sym("_dispatch_source_type_proc"), (uint64_t)getpid(), 0x80000000ull /* DISPATCH_PROC_EXIT */, q) : 0;
+@@ -641,7 +641,7 @@ static int deadman_setup(void) {
+         if (!ps) rl_log(@"[HOOK] SpringBoard cannot watch this app: if it ends inside a hook, SpringBoard stops");
+         gate_returns();
+         g_dm_master = master; g_dm_timer = src; pthread_create(&g_dm_thread, NULL, deadman_main, NULL); e = 0;
+-        rl_log(@"[HOOK] dead-man switch armed: SpringBoard opens the gate by itself 4 s after this app stops answering");
++        rl_log(@"[HOOK] dead-man switch armed: SpringBoard opens the gate by itself 20 s after this app stops answering");
+     } while (0);
+     pthread_mutex_unlock(&g_dmlock); return e;
+ }
 diff --git a/jinsb/KeepRunning.m b/jinsb/KeepRunning.m
 index 1db89f7..e6a9612 100644
 --- a/jinsb/KeepRunning.m
@@ -36383,7 +36435,7 @@ index e25be26..c9ce89b 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..b6a25c5 100644
+index 14457a0..3292459 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
 @@ -28,7 +28,7 @@
@@ -36456,6 +36508,15 @@ index 14457a0..b6a25c5 100644
  }
  @interface TweaksViewController () <UISearchResultsUpdating>
  @end
+@@ -128,7 +152,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+     [UIView transitionWithView:self.tableView duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:^{ [self.tableView reloadData]; } completion:nil];
+ }
+ - (BOOL)open { return _query || !_on.count || [NSUserDefaults.standardUserDefaults boolForKey:kShowOff]; }       // (nothing is on: nothing to hide the others for)
+-- (NSString *)tweakAt:(NSIndexPath *)ip { return !ip.section ? (_on.count ? _on[ip.row] : nil) : ip.row ? _off[ip.row - 1] : nil; }      // nil: the row that opens the list, or "no tweak is on"
++- (NSString *)tweakAt:(NSIndexPath *)ip { if (!ip.section) return ip.row < (NSInteger)_on.count ? _on[ip.row] : nil; return ip.row && ip.row - 1 < (NSInteger)_off.count ? _off[ip.row - 1] : nil; }      // nil: the row that opens the list, or "no tweak is on"
+ - (void)showAllButton {
+     BOOL any = [self on].count > 0, back = !any && [NSUserDefaults.standardUserDefaults arrayForKey:kWereOn].count > 0;
+     self.navigationItem.rightBarButtonItem = any || back ? [[UIBarButtonItem alloc] initWithTitle:any ? T(@"Turn All Off") : T(@"Turn Back On") style:UIBarButtonItemStylePlain target:self action:any ? @selector(allOff) : @selector(backOn)] : nil;
 @@ -139,7 +163,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [self reload];
  }
@@ -36644,7 +36705,7 @@ index 0d2364e..3f67910 100644
      static NSCache *cache; static NSMutableSet *none; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; none = [NSMutableSet set]; });
      NSString *inl = text(item[@"iconData"]), *icon = text(item[@"icon"]), *source = text(item[@"source"]) ?: text(item[@"url"]);
 diff --git a/jinsb/SourcesUI.m b/jinsb/SourcesUI.m
-index 165a49b..a4ddfd6 100644
+index 165a49b..7ca0eb0 100644
 --- a/jinsb/SourcesUI.m
 +++ b/jinsb/SourcesUI.m
 @@ -8,13 +8,22 @@ static UIImage *rounded(UIImage *image, CGFloat side) {
@@ -36730,7 +36791,7 @@ index 165a49b..a4ddfd6 100644
      if (s != 3 || ![self installed]) return nil;
      if ([_package[@"app"] isKindOfClass:NSString.class]) return T(@"The tweak starts when you inject its app in the Apps tab. Its switch is there too.");
      if (!rl_tweak_on(_package[@"id"])) return T(@"The tweak is off. Its switch is in the Tweaks tab.");
-@@ -218,7 +227,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
+@@ -218,18 +227,20 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
  }
  - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return MAX(1, (NSInteger)_sections.count); }
  - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _sections.count ? (NSInteger)_bySection[_sections[s]].count : 0; }
@@ -36739,7 +36800,21 @@ index 165a49b..a4ddfd6 100644
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if (_sections.count) { if (s != (NSInteger)_sections.count - 1) return nil; NSMutableArray *a = [NSMutableArray array]; if ([_source[@"description"] length]) [a addObject:_source[@"description"]];
          if (_source[@"error"]) [a addObject:[NSString stringWithFormat:T(@"This source could not be refreshed, the list may be old: %@."), _source[@"error"]]]; return a.count ? [a componentsJoinedByString:@"\n\n"] : nil; }
-@@ -283,7 +292,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
+     return _source[@"error"] ? [NSString stringWithFormat:T(@"This source could not be read: %@."), _source[@"error"]] : T(@"This source has no tweaks.");
+ }
+ - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
++    if (ip.section >= (NSInteger)_sections.count || ip.row >= (NSInteger)_bySection[_sections[ip.section]].count) return [tv dequeueReusableCellWithIdentifier:@"p" forIndexPath:ip];
+     NSDictionary *p = _bySection[_sections[ip.section]][ip.row]; SourceCell *cell = [tv dequeueReusableCellWithIdentifier:@"p" forIndexPath:ip]; show_package(cell, p, self); return cell;
+ }
+ - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+     [tv deselectRowAtIndexPath:ip animated:YES];
+-    [self.navigationController pushViewController:[[PackageViewController alloc] initWithPackage:_bySection[_sections[ip.section]][ip.row]] animated:YES];
++    if (ip.section < (NSInteger)_sections.count && ip.row < (NSInteger)_bySection[_sections[ip.section]].count)
++        [self.navigationController pushViewController:[[PackageViewController alloc] initWithPackage:_bySection[_sections[ip.section]][ip.row]] animated:YES];
+ }
+ @end
+ 
+@@ -283,7 +294,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
  - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return ![self isUpdates:0] ? nil : s ? T(@"Sources") : T(@"Updates"); }
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if ([self isUpdates:s]) { if (!_waiting.count) return nil; NSMutableArray *names = [NSMutableArray array]; for (NSString *i in _waiting) [names addObject:sources_installed_package(i)[@"name"] ?: i];
@@ -37280,7 +37355,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..6f45dc7 100644
+index bc6a902..758327e 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -37497,7 +37572,7 @@ index bc6a902..6f45dc7 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,13 +286,55 @@ static void log_device(void) {
+@@ -186,15 +286,57 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37558,9 +37633,28 @@ index bc6a902..6f45dc7 100644
 +        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; }
 +}
  // (the respring can take the app down before the system has written a setting changed a moment ago)
- - (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
+-- (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
++- (void)respring { if (_busy) return; settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
-@@ -217,11 +359,12 @@ static void log_device(void) {
+     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
+     if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
+@@ -206,9 +348,13 @@ static void log_device(void) {
+ }
+ // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
+ - (void)shareLog:(UIBarButtonItem *)item {
+-    NSURL *file = [NSURL fileURLWithPath:[Docs() stringByAppendingPathComponent:@"jinsb_log.txt"]];
++    NSString *path = [Docs() stringByAppendingPathComponent:@"jinsb_log.txt"];
++    if (![NSFileManager.defaultManager fileExistsAtPath:path]) [@"" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
++    NSURL *file = [NSURL fileURLWithPath:path];
+     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[file] applicationActivities:nil];
+-    share.popoverPresentationController.barButtonItem = item; [self presentViewController:share animated:YES completion:nil];
++    if (item) share.popoverPresentationController.barButtonItem = item;
++    else { share.popoverPresentationController.sourceView = self.view; share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1); }
++    [self presentViewController:share animated:YES completion:nil];
+ }
+ - (void)inject {
+     // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
+@@ -217,11 +363,12 @@ static void log_device(void) {
      if (g_rl_ready) {
          UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
          if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
@@ -37575,7 +37669,7 @@ index bc6a902..6f45dc7 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +372,7 @@ static void log_device(void) {
+@@ -229,7 +376,7 @@ static void log_device(void) {
          NSArray *args = NSProcessInfo.processInfo.arguments;
          if (g_inj_ready && !rl_start()) {
              rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
@@ -37584,7 +37678,7 @@ index bc6a902..6f45dc7 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +407,11 @@ static void log_device(void) {
+@@ -264,7 +411,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -37597,7 +37691,7 @@ index bc6a902..6f45dc7 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +431,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +435,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
