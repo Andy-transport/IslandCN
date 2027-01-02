@@ -36435,28 +36435,66 @@ index e25be26..c9ce89b 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..3292459 100644
+index 14457a0..db4c7c7 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
-@@ -28,7 +28,7 @@
+@@ -12,7 +12,7 @@
+ @property (nonatomic, copy) NSString *tweak;
+ @end
+ 
+-@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; }
++@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; BOOL _showParams; }
+ - (instancetype)initWithTweak:(NSString *)tweak {
+     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) { _tweak = [tweak copy]; _rows = prefs_schema(tweak) ?: @[]; self.title = tweak; }
+     return self;
+@@ -20,6 +20,7 @@
+ - (void)viewDidLoad {
+     [super viewDidLoad];
+     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
++    _showParams = [NSUserDefaults.standardUserDefaults boolForKey:[@"showParams." stringByAppendingString:_tweak]];
+     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Defaults") style:UIBarButtonItemStylePlain target:self action:@selector(defaults)];
+ }
+ - (void)defaults {
+@@ -28,18 +29,34 @@
      [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
  }
  - (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
 -- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
++// Slider parameters live behind one "Adjust parameters" switch at the top:
++// off (the default) hides the sliders, on expands them in place. Every
++// existing row, value, order and note is unchanged; pref keys untouched.
++- (BOOL)hasSliders { for (NSDictionary *r in [self settings]) if ([r[@"kind"] integerValue] == PrefSlider) return YES; return NO; }
++- (NSArray<NSDictionary *> *)visible { return _showParams ? [self settings]
++    : [[self settings] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefSlider; }]]; }
 +- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:sources_localized_pref_title(_tweak, r)]; return [a componentsJoinedByString:@"\n"]; }
  - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
- - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
+-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
++- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self visible].count + ([self hasSliders] ? 1 : 0); }
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return [self notes]; }
-@@ -39,7 +39,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
+ static NSString *number_text(double v, double step) {       // as many decimals as the step has
+     int n = 0; for (double s = step; n < 3 && fabs(s - round(s)) > 1e-6; s *= 10) n++;
+     return [NSString stringWithFormat:@"%.*f", n, v];
+ }
  - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-     NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
+-    NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
++    if ([self hasSliders] && ip.row == 0) {
++        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
++        cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(@"Adjust parameters");
++        UISwitch *sw = [UISwitch new]; sw.on = _showParams; sw.accessibilityLabel = cell.textLabel.text;
++        __weak typeof(self) me = self;
++        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { me->_showParams = ((UISwitch *)a.sender).on;
++            [NSUserDefaults.standardUserDefaults setBool:me->_showParams forKey:[@"showParams." stringByAppendingString:me->_tweak]];
++            [me.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationAutomatic]; }] forControlEvents:UIControlEventValueChanged];
++        cell.accessoryView = sw; return cell;
++    }
++    NSDictionary *r = [self visible][ip.row - ([self hasSliders] ? 1 : 0)]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
      UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
 -    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(r[@"title"]); cell.textLabel.numberOfLines = 0;
 +    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = sources_localized_pref_title(_tweak, r); cell.textLabel.numberOfLines = 0;
      __weak typeof(self) me = self; NSString *tweak = _tweak;
      if (kind == PrefSwitch) {
          UISwitch *sw = [UISwitch new]; sw.on = [value boolValue];
-@@ -50,7 +50,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
+@@ -50,7 +67,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
          double lo = [r[@"min"] doubleValue], hi = [r[@"max"] doubleValue], step = [r[@"step"] doubleValue] ?: 1;
          cell.textLabel.text = nil;
          UILabel *title = [UILabel new], *shown = [UILabel new]; UISlider *slider = [UISlider new];
@@ -36465,7 +36503,7 @@ index 14457a0..3292459 100644
          shown.text = number_text([value doubleValue], step); shown.textColor = UIColor.secondaryLabelColor; shown.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightRegular];
          [shown setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
          slider.minimumValue = lo; slider.maximumValue = hi; slider.value = [value doubleValue];
-@@ -90,13 +90,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
+@@ -90,13 +107,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
  // into the app and the ones installed from sources (Sources.m). A tweak of the second kind is known by its package
  // identifier; its row shows the package's name and icon.
  static NSString *const kShowOff = @"showTweaksThatAreOff";
@@ -36508,7 +36546,7 @@ index 14457a0..3292459 100644
  }
  @interface TweaksViewController () <UISearchResultsUpdating>
  @end
-@@ -128,7 +152,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -128,7 +169,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [UIView transitionWithView:self.tableView duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:^{ [self.tableView reloadData]; } completion:nil];
  }
  - (BOOL)open { return _query || !_on.count || [NSUserDefaults.standardUserDefaults boolForKey:kShowOff]; }       // (nothing is on: nothing to hide the others for)
@@ -36517,7 +36555,7 @@ index 14457a0..3292459 100644
  - (void)showAllButton {
      BOOL any = [self on].count > 0, back = !any && [NSUserDefaults.standardUserDefaults arrayForKey:kWereOn].count > 0;
      self.navigationItem.rightBarButtonItem = any || back ? [[UIBarButtonItem alloc] initWithTitle:any ? T(@"Turn All Off") : T(@"Turn Back On") style:UIBarButtonItemStylePlain target:self action:any ? @selector(allOff) : @selector(backOn)] : nil;
-@@ -139,7 +163,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -139,7 +180,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [self reload];
  }
  - (void)allOff {
@@ -36526,7 +36564,7 @@ index 14457a0..3292459 100644
      [a addAction:[UIAlertAction actionWithTitle:T(@"Turn All Off") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSArray *on = [self on]; [NSUserDefaults.standardUserDefaults setObject:on forKey:kWereOn]; [self set:on on:NO]; }]];
      [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
  }
-@@ -158,7 +182,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -158,7 +199,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if (s != [self numberOfSectionsInTableView:tv] - 1) return nil;
      return rl_resident_wanted() ? [NSString stringWithFormat:@"%@\n\n%@", T(@"2nd, NetHUD, ClipLog, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once."), T(@"A tweak from a source starts and stops with its switch. Swipe a row to remove it.")]
@@ -36535,7 +36573,7 @@ index 14457a0..3292459 100644
  }
  - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
      NSString *name = [self tweakAt:ip]; if (!name) {
-@@ -170,9 +194,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -170,9 +211,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
      NSDictionary *package = [self package:name]; BOOL settings = prefs_schema(name).count > 0;
      UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
      cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
@@ -37355,7 +37393,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..758327e 100644
+index bc6a902..40b7aac 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -37572,7 +37610,7 @@ index bc6a902..758327e 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +286,57 @@ static void log_device(void) {
+@@ -186,15 +286,58 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37593,7 +37631,8 @@ index bc6a902..758327e 100644
 +    int stage = atomic_load(&gStage); BOOL failed = atomic_load(&gFailed);
 +    if (g_rl_ready && stage < 5 && !failed) stage = 5;
 +    static const double frac[] = {0, 0.10, 0.40, 0.70, 0.90, 1.0};
-+    if (stage != _shownStage) { _shownStage = stage; _anchorAt = CFAbsoluteTimeGetCurrent(); _anchorLeft = (1.0 - frac[stage]) * 30.0; }
++    if (stage != _shownStage) { _shownStage = stage; _anchorAt = CFAbsoluteTimeGetCurrent(); _anchorLeft = (1.0 - frac[stage]) * 30.0;
++        app_log([[NSString stringWithFormat:@"[INJ] stage %d failed %d", stage, failed] UTF8String]); }   // forced to disk: after a restart this says how far it got
 +    NSArray *names = @[T(@"Not injected yet"), T(@"Preparing"), T(@"Kernel stage"), T(@"Connecting to SpringBoard"), T(@"Starting tweaks"), T(@"Injection complete")];
 +    _bar.progress = (float)frac[stage];
 +    // Idle/failed show a placeholder dash: at the countdown's 150 pt it
@@ -37607,7 +37646,7 @@ index bc6a902..758327e 100644
 +    if (failed) {
 +        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
 +        _stageLabel.text = names[stage]; subtitle(@"INJECTION FAILED");
-+        _hint.text = T(@"Share the log in Settings to see what happened.");
++        _hint.text = T(@"Tap Respring below to restore the status bar, then share the log in Settings to see what happened.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 5) {
@@ -37638,7 +37677,7 @@ index bc6a902..758327e 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,9 +348,13 @@ static void log_device(void) {
+@@ -206,9 +349,13 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -37654,7 +37693,7 @@ index bc6a902..758327e 100644
  }
  - (void)inject {
      // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
-@@ -217,11 +363,12 @@ static void log_device(void) {
+@@ -217,11 +364,36 @@ static void log_device(void) {
      if (g_rl_ready) {
          UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
          if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
@@ -37664,12 +37703,36 @@ index bc6a902..758327e 100644
          [a addAction:[UIAlertAction actionWithTitle:keep_is_on(kKeepRunning) ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
      }
 -    if (_busy) return; _busy = YES; set_pref(kUnsettled, YES); keep_injecting(!g_unasked); g_unasked = NO; UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
++    if (_busy) return;
++    // Pre-inject self check (foreground manual inject only): heat, Low Power
++    // throttling and a nearly empty battery are when an injection is most
++    // likely to stall or take SpringBoard down with it. Warn, never block
++    // the background/KeepRunning paths with an alert nobody can see.
++    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive && self.view.window && !self.presentedViewController) {
++        UIDevice.currentDevice.batteryMonitoringEnabled = YES;
++        float level = UIDevice.currentDevice.batteryLevel;
++        BOOL charging = UIDevice.currentDevice.batteryState == UIDeviceBatteryStateCharging || UIDevice.currentDevice.batteryState == UIDeviceBatteryStateFull;
++        NSProcessInfoThermalState thermal = NSProcessInfo.processInfo.thermalState;
++        NSString *why = thermal >= NSProcessInfoThermalStateSerious ? T(@"The iPhone is hot. Let it cool down before injecting.")
++            : NSProcessInfo.processInfo.isLowPowerModeEnabled ? T(@"Low Power Mode is on: iOS throttles background work, which can stall the injection. Turning it off first is safer.")
++            : (level >= 0 && level < 0.15 && !charging) ? T(@"The battery is nearly empty. Charge first, then inject.") : nil;
++        if (why) { [self alert:T(@"Inject") text:why action:[UIAlertAction actionWithTitle:T(@"Inject anyway") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { [self injectConfirmed]; }]]; return; }
++    }
++    [self injectConfirmed];
++}
++- (void)injectConfirmed {
 +    if (_busy) return; _busy = YES; progress_reset(); _shownStage = -1; progress_set(1, 0); [self refresh];
++    // Stage watchdog: the kernel stage cannot be cancelled safely, so this
++    // only tells the user what not to do and logs the stall for the report.
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
++        if (!self->_busy) return;
++        app_log("[INJ] watchdog: still injecting after 90 s");
++        self->_hint.text = T(@"This is taking unusually long. Do not force-restart: wait, and if the status bar does not come back, use Respring below once this ends."); });
 +    set_pref(kUnsettled, YES); keep_injecting(!g_unasked); g_unasked = NO; UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +376,7 @@ static void log_device(void) {
+@@ -229,7 +401,7 @@ static void log_device(void) {
          NSArray *args = NSProcessInfo.processInfo.arguments;
          if (g_inj_ready && !rl_start()) {
              rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
@@ -37678,7 +37741,7 @@ index bc6a902..758327e 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +411,11 @@ static void log_device(void) {
+@@ -264,7 +436,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -37691,7 +37754,7 @@ index bc6a902..758327e 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +435,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +460,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
@@ -37729,7 +37792,7 @@ index 78a2f0a..be977f4 100644
   }
  }
 diff --git a/jinsb/zh-Hans.lproj/Localizable.strings b/jinsb/zh-Hans.lproj/Localizable.strings
-index 45fbf2a..101e7eb 100644
+index 45fbf2a..cf40696 100644
 --- a/jinsb/zh-Hans.lproj/Localizable.strings
 +++ b/jinsb/zh-Hans.lproj/Localizable.strings
 @@ -3,7 +3,7 @@
@@ -37841,7 +37904,7 @@ index 45fbf2a..101e7eb 100644
  "Tweak Setting" = "插件设置";
  "Setting" = "设置";
  "Change" = "更改";
-@@ -226,3 +226,25 @@
+@@ -226,3 +226,32 @@
  "Nothing found." = "未找到结果。";
  "None of them is on" = "均未开启";
  "its repo.json has a mistake: %@" = "其 repo.json 有错误：%@";
@@ -37867,6 +37930,13 @@ index 45fbf2a..101e7eb 100644
 +"Clean up" = "清理";
 +
 +"Duo pro is a modified build of jinsb (GPL-3.0)." = "Duo pro 基于 jinsb 修改（GPL-3.0）。";
++"Adjust parameters" = "调整参数";
++"The iPhone is hot. Let it cool down before injecting." = "iPhone 正在发热，先降温再注入。";
++"Low Power Mode is on: iOS throttles background work, which can stall the injection. Turning it off first is safer." = "省电模式开着：iOS 会限制后台工作，可能让注入卡住。先关掉省电模式更安全。";
++"The battery is nearly empty. Charge first, then inject." = "电量快没了，先充电再注入。";
++"Inject anyway" = "仍然注入";
++"This is taking unusually long. Do not force-restart: wait, and if the status bar does not come back, use Respring below once this ends." = "这次注入异常久。不要强制重启：先等，状态栏不恢复的话，等它结束点下方注销。";
++"Tap Respring below to restore the status bar, then share the log in Settings to see what happened." = "点下方注销恢复状态栏，再到设置里分享日志查看原因。";
 diff --git a/source/source.json b/source/source.json
 index 0f8ba44..4b251d8 100644
 --- a/source/source.json
