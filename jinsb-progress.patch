@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..6607495 100644
+index 237ac61..02c2a44 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,9 +144,10 @@
@@ -7,7 +7,7 @@ index 237ac61..6607495 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 4;
++				CURRENT_PROJECT_VERSION = 5;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -28,7 +28,7 @@ index 237ac61..6607495 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 4;
++				CURRENT_PROJECT_VERSION = 5;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -37423,7 +37423,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..e357c11 100644
+index bc6a902..033dbdc 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -8,45 +8,90 @@
@@ -37701,7 +37701,7 @@ index bc6a902..e357c11 100644
 +}
 +@end
 +
-+@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIView *_logDot; BOOL _logSeen; UIButton *_go; NSSet<NSString *> *_injectedSet; BOOL _abortBg; BOOL _fused; }
++@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIButton *_lamp; BOOL _logSeen; UIButton *_go; NSSet<NSString *> *_injectedSet; BOOL _abortBg; BOOL _fused; }
  + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
  - (BOOL)busy { return _busy; }
 -- (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
@@ -37784,20 +37784,20 @@ index bc6a902..e357c11 100644
 +    // Log entry as an indicator lamp: a round dot whose colour follows the
 +    // injection state (green normal/done, yellow injecting, red failed),
 +    // updated in refresh; tapping it opens the full log.
-+    UIButton *lamp = [UIButton buttonWithType:UIButtonTypeCustom];
-+    lamp.frame = CGRectMake(0, 0, 36, 36); lamp.accessibilityLabel = T(@"Log");
-+    // Native glass round button, same footprint as the gear opposite;
-+    // the state dot fills most of it instead of floating in a big disc.
++    // One glass button only, tinted by state (grey/yellow/green/red-blink);
++    // no inner dot. Wrapped with right inset mirroring the gear on the left
++    // so the glass is not clipped by the screen edge.
++    UIButton *lamp = [UIButton buttonWithType:UIButtonTypeCustom]; _lamp = lamp;
++    lamp.frame = CGRectMake(0, 4, 36, 36); lamp.accessibilityLabel = T(@"Log");
 +    if ([UIButtonConfiguration respondsToSelector:@selector(glassButtonConfiguration)]) {
 +        UIButtonConfiguration *conf = [UIButtonConfiguration performSelector:@selector(glassButtonConfiguration)];
-+        conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; lamp.configuration = conf;
-+    }
-+    _logDot = [[UIView alloc] initWithFrame:CGRectMake(7, 7, 22, 22)];
-+    _logDot.backgroundColor = UIColor.systemGrayColor; _logDot.layer.cornerRadius = 11;
-+    _logDot.userInteractionEnabled = NO;
-+    [lamp addSubview:_logDot];
++        conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
++        conf.baseBackgroundColor = UIColor.systemGrayColor; lamp.configuration = conf;
++    } else { lamp.backgroundColor = UIColor.systemGrayColor; lamp.layer.cornerRadius = 18; }
 +    [lamp addTarget:self action:@selector(openLog) forControlEvents:UIControlEventTouchUpInside];
-+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:lamp];
++    UIView *lampWrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 48, 44)];
++    [lampWrap addSubview:lamp];
++    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:lampWrap];
 +    // Simple home: one big Inject button and a quiet Respring below the
 +    // countdown; share/clean live in Settings (gear, top left).
 +    UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem]; _go = go;
@@ -37873,7 +37873,7 @@ index bc6a902..e357c11 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +473,93 @@ static void log_device(void) {
+@@ -186,15 +473,95 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37885,7 +37885,7 @@ index bc6a902..e357c11 100644
 -- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; self.reading = NO; [self refresh]; }
 -- (void)refresh { if (self.reading) return; NSString *t = app_log_text(); if (t.length > 60000) t = [t substringFromIndex:t.length - 60000]; _tv.text = t; [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length, 0)]; }
 +- (void)openSelect { [self.navigationController pushViewController:[PluginSelectViewController new] animated:YES]; }
-+- (void)openLog { _logSeen = YES; [_logDot.layer removeAnimationForKey:@"blink"];
++- (void)openLog { _logSeen = YES; [_lamp.layer removeAnimationForKey:@"blink"];
 +    [self.navigationController pushViewController:[LogViewController new] animated:YES]; }
 +- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; [_tick invalidate]; _tick = nil; }   // heat: no countdown ticking off-screen
 +// Estimated seconds left, derived from the real stage: each stage is a
@@ -37906,20 +37906,22 @@ index bc6a902..e357c11 100644
 +        [_go setTitle:changed ? T(@"Apply changes") : ready || stage == 5 ? T(@"Already injected") : T(@"Inject") forState:UIControlStateNormal];
 +        _go.enabled = !_busy;
 +    }
-+    _logDot.backgroundColor = failed ? UIColor.systemRedColor
++    UIColor *lampColor = failed ? UIColor.systemRedColor
 +        : stage == 5 ? UIColor.systemGreenColor
 +        : (_busy || (stage >= 1 && stage < 5)) ? UIColor.systemYellowColor : UIColor.systemGrayColor;
++    if (_lamp.configuration) { UIButtonConfiguration *conf = _lamp.configuration; conf.baseBackgroundColor = lampColor; _lamp.configuration = conf; }
++    else _lamp.backgroundColor = lampColor;
 +    // Failure: red lamp blinks until the log is opened or the state
 +    // changes; in Low Power Mode it stays solid red (no animation cost).
 +    if (!failed) _logSeen = NO;
 +    if (failed && !_logSeen && !NSProcessInfo.processInfo.isLowPowerModeEnabled) {
-+        if (![_logDot.layer animationForKey:@"blink"]) {
++        if (![_lamp.layer animationForKey:@"blink"]) {
 +            CABasicAnimation *blink = [CABasicAnimation animationWithKeyPath:@"opacity"];
 +            blink.fromValue = @1.0; blink.toValue = @0.25; blink.duration = 0.6;
 +            blink.autoreverses = YES; blink.repeatCount = HUGE_VALF;
-+            [_logDot.layer addAnimation:blink forKey:@"blink"];
++            [_lamp.layer addAnimation:blink forKey:@"blink"];
 +        }
-+    } else [_logDot.layer removeAnimationForKey:@"blink"];
++    } else [_lamp.layer removeAnimationForKey:@"blink"];
 +    NSArray *names = @[T(@"Not injected yet"), T(@"Preparing"), T(@"Kernel stage"), T(@"Connecting to SpringBoard"), T(@"Starting tweaks"), T(@"Injection complete")];
 +    _bar.progress = (float)frac[stage];
 +    // Idle/failed show a placeholder dash: at the countdown's 150 pt it
@@ -37931,13 +37933,13 @@ index bc6a902..e357c11 100644
 +    void (^subtitle)(NSString *) = ^(NSString *s) {
 +        _subtitle.attributedText = [[NSAttributedString alloc] initWithString:s attributes:@{NSKernAttributeName: @1.1, NSFontAttributeName: _subtitle.font, NSForegroundColorAttributeName: UIColor.labelColor}]; };
 +    if (failed) {
-+        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
++        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.attributedText = [[NSAttributedString alloc] initWithString:@"—" attributes:@{NSBaselineOffsetAttributeName: @(-30)}]; _unit.text = T(@"s");
 +        _stageLabel.text = names[stage]; subtitle(@"INJECTION FAILED");
 +        _hint.text = T(@"Tap Respring below to restore the status bar, then share the log in Settings to see what happened.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 5) {
-+        _title.text = T(@"Injection complete"); _remain.text = T(@"Remaining"); _number.text = @"0"; _unit.text = T(@"s");
++        _title.text = T(@"Injection complete"); _remain.text = T(@"Remaining"); _number.attributedText = nil; _number.text = @"0"; _unit.text = T(@"s");
 +        _stageLabel.text = names[5]; subtitle(@"THE TWEAKS ARE INJECTED");
 +        _hint.text = T(@"The tweaks are running. You can close Duo Pro; a respring or restart ends them.");
 +        // This run's tweak list with versions, built once on completion
@@ -37954,16 +37956,16 @@ index bc6a902..e357c11 100644
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 0 && !_busy) {
-+        _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
++        _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _number.attributedText = [[NSAttributedString alloc] initWithString:@"—" attributes:@{NSBaselineOffsetAttributeName: @(-30)}]; _unit.text = T(@"s");
 +        _stageLabel.text = names[0]; subtitle(@"THE TWEAKS ARE NOT INJECTED YET");
 +        _hint.text = T(@"Tap Inject below to start.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _unit.text = T(@"s");
 +    double left = _anchorLeft - (CFAbsoluteTimeGetCurrent() - _anchorAt);
-+    if (left <= 0) { _number.text = @"0"; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"almost done")];
++    if (left <= 0) { _number.attributedText = nil; _number.text = @"0"; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"almost done")];
 +        subtitle(@"ALMOST THERE — WAITING FOR THE TWEAKS"); }
-+    else { _number.text = [NSString stringWithFormat:@"%d", (int)ceil(left)]; _stageLabel.text = names[stage];
++    else { _number.attributedText = nil; _number.text = [NSString stringWithFormat:@"%d", (int)ceil(left)]; _stageLabel.text = names[stage];
 +        subtitle([NSString stringWithFormat:@"THERE ARE %d SECONDS LEFT UNTIL THE TWEAKS ARE INJECTED", (int)ceil(left)]); }
 +    _hint.text = T(@"Estimated from the injection stage, not a promise.");
 +    if (!_tick) { __weak MainViewController *me = self;
@@ -37975,7 +37977,7 @@ index bc6a902..e357c11 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,30 +571,130 @@ static void log_device(void) {
+@@ -206,30 +573,130 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -38117,7 +38119,7 @@ index bc6a902..e357c11 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +729,13 @@ static void log_device(void) {
+@@ -264,7 +731,13 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -38132,7 +38134,7 @@ index bc6a902..e357c11 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +755,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +757,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
