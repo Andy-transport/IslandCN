@@ -15,10 +15,17 @@ git checkout 388ee8c
 git apply ../jinsb-progress.patch
 tools/make_source.py source --inline jinsb/default_source.json
 tools/make_stay.py
+set +e
 xcodebuild -project jinsb.xcodeproj -scheme jinsb -configuration Debug -sdk iphoneos -derivedDataPath build \
   DEVELOPMENT_TEAM= PRODUCT_BUNDLE_IDENTIFIER=com.34306.jinsb ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
-  build
+  build 2>&1 | tee /tmp/xb.log | tail -5
+RC=${PIPESTATUS[0]}
+set -e
+if [ "$RC" != "0" ]; then
+  grep -E 'error:' /tmp/xb.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+  exit $RC
+fi
 APP=$(find build/Build/Products -maxdepth 2 -name "jinsb.app" | head -n 1)
 echo "APP=$APP"
 test -n "$APP"
