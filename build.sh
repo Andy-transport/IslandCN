@@ -31,3 +31,4 @@ cd ../build
 zip -r -y IslandCN.ipa Payload >/dev/null
 ls -l IslandCN.ipa
 unzip -l IslandCN.ipa | head -40
+# retry after runner infra failure
