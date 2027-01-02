@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..267d32e 100644
+index 237ac61..562c9e3 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,9 +144,10 @@
@@ -7,7 +7,7 @@ index 237ac61..267d32e 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 4;
++				CURRENT_PROJECT_VERSION = 5;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo pro";
@@ -19,7 +19,7 @@ index 237ac61..267d32e 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 2.6.3;
++				MARKETING_VERSION = 2.6.4;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
@@ -28,7 +28,7 @@ index 237ac61..267d32e 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 4;
++				CURRENT_PROJECT_VERSION = 5;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo pro";
@@ -40,7 +40,7 @@ index 237ac61..267d32e 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 2.6.3;
++				MARKETING_VERSION = 2.6.4;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
@@ -36383,10 +36383,53 @@ index e25be26..c9ce89b 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..604d0ac 100644
+index 14457a0..b7c3718 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
-@@ -139,7 +139,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -90,13 +90,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
+ // into the app and the ones installed from sources (Sources.m). A tweak of the second kind is known by its package
+ // identifier; its row shows the package's name and icon.
+ static NSString *const kShowOff = @"showTweaksThatAreOff";
+-static UIImage *tweak_icon(UIImage *image) {        // 32 pt; nil: a placeholder, so that all names begin at the same place
++// Every row carries its own icon: a built-in tweak gets a native symbol
++// for what it does, a package its own icon or its package symbol. Rendered
++// placeholders are cached per symbol/colour/appearance, so scrolling the
++// list does not re-render them.
++static NSArray<UIColor *> *tweak_colors(void) {
++    return @[UIColor.systemRedColor, UIColor.systemOrangeColor, UIColor.systemYellowColor, UIColor.systemGreenColor,
++             UIColor.systemTealColor, UIColor.systemBlueColor, UIColor.systemIndigoColor, UIColor.systemPurpleColor, UIColor.systemPinkColor];
++}
++static NSString *builtin_symbol(NSString *name) {
++    NSDictionary *known = @{ @"2nd": @"clock", @"Atria": @"square.grid.3x3.fill", @"ClipLog": @"clipboard",
++        @"Cylinder": @"rotate.3d", @"Dock5": @"dock.rectangle", @"DuoMirror": @"rectangle.on.rectangle",
++        @"Fonts": @"textformat", @"KeyboardStyle": @"keyboard", @"MilkyWay": @"macwindow",
++        @"NetHUD": @"speedometer", @"RealActionButton": @"button.programmable", @"Themes": @"paintpalette" };
++    return known[name] ?: @"puzzlepiece.extension";
++}
++static UIImage *tweak_icon(UIImage *image, NSString *symbol, NSUInteger seed) {        // 32 pt
+     CGRect r = CGRectMake(0, 0, 32, 32);
+-    return [[[UIGraphicsImageRenderer alloc] initWithSize:r.size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+-        [[UIBezierPath bezierPathWithRoundedRect:r cornerRadius:7] addClip]; if (image) { [image drawInRect:r]; return; }
+-        [UIColor.tertiarySystemFillColor setFill]; UIRectFill(r);
+-        UIImage *s = [[UIImage systemImageNamed:@"puzzlepiece.extension" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15]] imageWithTintColor:UIColor.secondaryLabelColor];
++    if (image) return [[[UIGraphicsImageRenderer alloc] initWithSize:r.size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
++        [[UIBezierPath bezierPathWithRoundedRect:r cornerRadius:7] addClip]; [image drawInRect:r]; }];
++    static NSCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; });
++    UIColor *color = tweak_colors()[seed % tweak_colors().count];
++    NSString *key = [NSString stringWithFormat:@"%@|%lu|%ld", symbol, (unsigned long)(seed % tweak_colors().count),
++                     (long)UITraitCollection.currentTraitCollection.userInterfaceStyle];
++    UIImage *hit = [cache objectForKey:key]; if (hit) return hit;
++    UIImage *made = [[[UIGraphicsImageRenderer alloc] initWithSize:r.size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
++        [[UIBezierPath bezierPathWithRoundedRect:r cornerRadius:7] addClip];
++        [[color colorWithAlphaComponent:0.18] setFill]; UIRectFill(r);
++        UIImage *s = [[UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium]] imageWithTintColor:color]
++                  ?: [[UIImage systemImageNamed:@"puzzlepiece.extension" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16]] imageWithTintColor:color];
+         [s drawAtPoint:CGPointMake((32 - s.size.width) / 2, (32 - s.size.height) / 2)]; }];
++    [cache setObject:made forKey:key]; return made;
+ }
+ @interface TweaksViewController () <UISearchResultsUpdating>
+ @end
+@@ -139,7 +163,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [self reload];
  }
  - (void)allOff {
@@ -36395,7 +36438,7 @@ index 14457a0..604d0ac 100644
      [a addAction:[UIAlertAction actionWithTitle:T(@"Turn All Off") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSArray *on = [self on]; [NSUserDefaults.standardUserDefaults setObject:on forKey:kWereOn]; [self set:on on:NO]; }]];
      [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
  }
-@@ -158,7 +158,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -158,7 +182,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if (s != [self numberOfSectionsInTableView:tv] - 1) return nil;
      return rl_resident_wanted() ? [NSString stringWithFormat:@"%@\n\n%@", T(@"2nd, NetHUD, ClipLog, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once."), T(@"A tweak from a source starts and stops with its switch. Swipe a row to remove it.")]
@@ -36404,6 +36447,20 @@ index 14457a0..604d0ac 100644
  }
  - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
      NSString *name = [self tweakAt:ip]; if (!name) {
+@@ -170,9 +194,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
+     NSDictionary *package = [self package:name]; BOOL settings = prefs_schema(name).count > 0;
+     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+     cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
+-    cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", package ? package[@"version"] ?: @"" : T(@"Built in"), settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""]; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor; cell.imageView.image = tweak_icon(nil);
++    cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", package ? package[@"version"] ?: @"" : T(@"Built in"), settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""]; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
++    NSString *symbol = package ? sources_package_symbol(package) : builtin_symbol(name);
++    cell.imageView.image = tweak_icon(nil, symbol, name.hash);
+     cell.selectionStyle = settings ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+-    if (package) { __weak UITableViewCell *weak = cell; sources_icon(package, ^(UIImage *image) { if (image) weak.imageView.image = tweak_icon(image); }); }
++    if (package) { __weak UITableViewCell *weak = cell; sources_icon(package, ^(UIImage *image) { if (image) weak.imageView.image = tweak_icon(image, symbol, name.hash); }); }
+     UISwitch *sw = [UISwitch new]; sw.on = rl_tweak_on(name);
+     __weak typeof(self) me = self;
+     [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; rl_tweak_set(name, on); [me showAllButton];
 diff --git a/jinsb/SceneDelegate.m b/jinsb/SceneDelegate.m
 index 51bf4ee..d386560 100644
 --- a/jinsb/SceneDelegate.m
@@ -36442,8 +36499,20 @@ index f453cc8..a27f7f1 100644
      static let openAppWhenRun = false
  
      @Parameter(title: "Setting") var setting: TweakSwitch
+diff --git a/jinsb/Sources.h b/jinsb/Sources.h
+index 11e8d9e..a20b51e 100644
+--- a/jinsb/Sources.h
++++ b/jinsb/Sources.h
+@@ -32,6 +32,7 @@ void sources_update_all(void (^done)(NSString *error));             // one after
+ NSArray<NSString *> *sources_waiting(void);                         // identifiers of tweaks that were updated while their old version runs
+ NSComparisonResult sources_compare_versions(NSString *a, NSString *b);
+ void sources_icon(NSDictionary *item, void (^done)(UIImage *image));           // of a source or a package; on the main queue
++NSString *sources_package_symbol(NSDictionary *package);                       // SF Symbol shown until/without a package icon
+ NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier);            // rows as Prefs.h wants them
+ 
+ // The menu of a row (touch and hold): copy or share the address of a source. nil for the source inside the app.
 diff --git a/jinsb/Sources.m b/jinsb/Sources.m
-index 0d2364e..8b1b34e 100644
+index 0d2364e..ed106ae 100644
 --- a/jinsb/Sources.m
 +++ b/jinsb/Sources.m
 @@ -58,7 +58,7 @@ static void save_list(void) {
@@ -36464,11 +36533,93 @@ index 0d2364e..8b1b34e 100644
          }
          if (good) [data writeToFile:cache_path(url) atomically:YES];
          changed(); if (done) done();
+@@ -229,6 +229,27 @@ void sources_uninstall(NSString *identifier) {
+ }
+ 
+ // ---------------- icons ----------------
++// A distinct native symbol per package, so a row never sits icon-less (or
++// with the same grey puzzle as every other row) when the package carries
++// no icon of its own. Matched on id/name first, then on its section.
++NSString *sources_package_symbol(NSDictionary *package) {
++    NSString *key = [[NSString stringWithFormat:@"%@ %@", text(package[@"id"]) ?: @"", text(package[@"name"]) ?: @""] lowercaseString];
++    NSDictionary *known = @{ @"duobar.ring": @"circle.dashed", @"duobar.capsule": @"capsule", @"clockfix": @"clock",
++        @"dockplus": @"dock.rectangle", @"anitime": @"timer", @"duobar": @"circle.dashed" };
++    for (NSString *k in known) if ([key containsString:k]) return known[k];
++    NSString *section = [text(package[@"section"]) lowercaseString] ?: @"";
++    if ([section containsString:@"状态栏"] || [section containsString:@"status"]) return @"antenna.radiowaves.left.and.right";
++    if ([section containsString:@"主屏幕"] || [section containsString:@"home"]) return @"app.badge";
++    if ([section containsString:@"锁屏"] || [section containsString:@"lock"]) return @"lock";
++    if ([key containsString:@"clock"] || [key containsString:@"time"]) return @"clock";
++    if ([key containsString:@"dock"]) return @"dock.rectangle";
++    if ([key containsString:@"theme"] || [key containsString:@"color"]) return @"paintpalette";
++    if ([key containsString:@"font"]) return @"textformat";
++    if ([key containsString:@"keyboard"]) return @"keyboard";
++    if ([key containsString:@"battery"]) return @"battery.100percent";
++    if ([key containsString:@"net"] || [key containsString:@"wifi"]) return @"network";
++    return @"puzzlepiece.extension";
++}
+ void sources_icon(NSDictionary *item, void (^done)(UIImage *)) {
+     static NSCache *cache; static NSMutableSet *none; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; none = [NSMutableSet set]; });
+     NSString *inl = text(item[@"iconData"]), *icon = text(item[@"icon"]), *source = text(item[@"source"]) ?: text(item[@"url"]);
 diff --git a/jinsb/SourcesUI.m b/jinsb/SourcesUI.m
-index 165a49b..51dc468 100644
+index 165a49b..af694e3 100644
 --- a/jinsb/SourcesUI.m
 +++ b/jinsb/SourcesUI.m
-@@ -146,7 +146,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+@@ -8,13 +8,22 @@ static UIImage *rounded(UIImage *image, CGFloat side) {
+     return [r imageWithActions:^(UIGraphicsImageRendererContext *x) {
+         [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:side * 0.225] addClip]; [image drawInRect:CGRectMake(0, 0, side, side)]; }];
+ }
+-static UIImage *placeholder(NSString *symbol, CGFloat side) {
++static UIImage *placeholder(NSString *symbol, CGFloat side, NSUInteger seed) {
++    static NSCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; });
++    NSArray<UIColor *> *colors = @[UIColor.systemRedColor, UIColor.systemOrangeColor, UIColor.systemYellowColor, UIColor.systemGreenColor,
++                                   UIColor.systemTealColor, UIColor.systemBlueColor, UIColor.systemIndigoColor, UIColor.systemPurpleColor, UIColor.systemPinkColor];
++    UIColor *color = colors[seed % colors.count];
++    NSString *key = [NSString stringWithFormat:@"%@|%.0f|%lu|%ld", symbol, side, (unsigned long)(seed % colors.count),
++                     (long)UITraitCollection.currentTraitCollection.userInterfaceStyle];
++    UIImage *hit = [cache objectForKey:key]; if (hit) return hit;
+     UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)];
+-    return [r imageWithActions:^(UIGraphicsImageRendererContext *x) {
++    UIImage *made = [r imageWithActions:^(UIGraphicsImageRendererContext *x) {
+         [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:side * 0.225] addClip];
+-        [UIColor.tertiarySystemFillColor setFill]; UIRectFill(CGRectMake(0, 0, side, side));
+-        UIImage *s = [[UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:side * 0.45 weight:UIImageSymbolWeightRegular]] imageWithTintColor:UIColor.secondaryLabelColor];
++        [[color colorWithAlphaComponent:0.18] setFill]; UIRectFill(CGRectMake(0, 0, side, side));
++        UIImage *s = [[UIImage systemImageNamed:symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:side * 0.45 weight:UIImageSymbolWeightMedium]] imageWithTintColor:color]
++                  ?: [[UIImage systemImageNamed:@"puzzlepiece.extension" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:side * 0.45]] imageWithTintColor:color];
+         [s drawAtPoint:CGPointMake((side - s.size.width) / 2, (side - s.size.height) / 2)]; }];
++    [cache setObject:made forKey:key]; return made;
+ }
+ 
+ // A font that follows the text size of the Settings app.
+@@ -50,7 +59,7 @@ static UIFont *scaled(CGFloat size, UIFontWeight weight, UIFontTextStyle style)
+ }
+ - (void)show:(NSDictionary *)item symbol:(NSString *)symbol {
+     NSString *token = [NSString stringWithFormat:@"%@|%@|%@", item[@"url"] ?: item[@"source"], item[@"id"], item[@"version"]]; self.token = token;
+-    self.icon.image = placeholder(symbol, 52); __weak SourceCell *me = self;
++    self.icon.image = placeholder(symbol, 52, (item[@"id"] ?: item[@"url"] ?: symbol).hash); __weak SourceCell *me = self;
+     sources_icon(item, ^(UIImage *image) { if (image && [me.token isEqualToString:token]) me.icon.image = rounded(image, 52); });
+ }
+ @end
+@@ -87,7 +96,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+     conf.title = [action isEqualToString:@"INSTALLED"] ? @"✓" : other ? ([p[@"only"] isEqualToString:@"duo"] ? T(@"Duo only") : T(@"Not for Duo")) : T(action); cell.button.configuration = conf; cell.button.enabled = ![action isEqualToString:@"INSTALLED"] && !other; cell.button.accessibilityLabel = [action isEqualToString:@"INSTALLED"] ? T(@"Installed") : nil;
+     __weak UIViewController *me = from; __weak SourceCell *wc = cell;
+     cell.tapped = ^{ wc.button.enabled = NO; sources_install(p, ^(NSString *error) { if (error) show_error(me, T(@"Not installed"), error); }); };
+-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator; [cell show:p symbol:@"puzzlepiece.extension"];
++    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator; [cell show:p symbol:sources_package_symbol(p)];
+ }
+ 
+ // ---------------- one package ----------------
+@@ -135,7 +144,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+         NSString *action = _busy ? @"…" : package_action(p); UIButtonConfiguration *conf = [action isEqualToString:@"INSTALLED"] || [action isEqualToString:@"OTHER DEVICE"] ? [UIButtonConfiguration grayButtonConfiguration] : [UIButtonConfiguration filledButtonConfiguration];
+         conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.title = T(action); cell.button.configuration = conf; cell.button.enabled = !_busy && ![action isEqualToString:@"INSTALLED"] && ![action isEqualToString:@"OTHER DEVICE"];
+         cell.tapped = ^{ [me install]; };
+-        [cell show:p symbol:@"puzzlepiece.extension"]; return cell;
++        [cell show:p symbol:sources_package_symbol(p)]; return cell;
+     }
+     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:ip.section == 2 ? UITableViewCellStyleValue1 : UITableViewCellStyleDefault reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone;
+     if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : T(@"No description."); }
+@@ -146,7 +155,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
      return cell;
  }
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
@@ -36477,7 +36628,7 @@ index 165a49b..51dc468 100644
      if (s != 3 || ![self installed]) return nil;
      if ([_package[@"app"] isKindOfClass:NSString.class]) return T(@"The tweak starts when you inject its app in the Apps tab. Its switch is there too.");
      if (!rl_tweak_on(_package[@"id"])) return T(@"The tweak is off. Its switch is in the Tweaks tab.");
-@@ -283,7 +283,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
+@@ -283,7 +292,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
  - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return ![self isUpdates:0] ? nil : s ? T(@"Sources") : T(@"Updates"); }
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if ([self isUpdates:s]) { if (!_waiting.count) return nil; NSMutableArray *names = [NSMutableArray array]; for (NSString *i in _waiting) [names addObject:sources_installed_package(i)[@"name"] ?: i];
@@ -37018,7 +37169,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..07899d8 100644
+index bc6a902..6f45dc7 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -37121,7 +37272,7 @@ index bc6a902..07899d8 100644
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; if (ip.section != 1) { set_pref(key, on); return; }
          keep_set(key, on); if (!ip.row) [tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:1]] withRowAnimation:UITableViewRowAnimationNone]; }] forControlEvents:UIControlEventValueChanged]; cell.accessoryView = sw;
-@@ -118,22 +146,93 @@ static void log_device(void) {
+@@ -118,22 +146,94 @@ static void log_device(void) {
  }
  @end
  
@@ -37165,6 +37316,7 @@ index bc6a902..07899d8 100644
 +        [_title.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
 +        [_title.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-24],
 +        [_number.topAnchor constraintEqualToAnchor:_title.bottomAnchor constant:2],
++        [_number.heightAnchor constraintEqualToConstant:164],   // fixed row: placeholder/digit swaps never move the lines below
 +        [_number.leadingAnchor constraintEqualToAnchor:_remain.trailingAnchor constant:10],
 +        [_remain.topAnchor constraintEqualToAnchor:_number.topAnchor constant:38],
 +        [_remain.leadingAnchor constraintEqualToAnchor:rule.trailingAnchor constant:16],
@@ -37175,7 +37327,7 @@ index bc6a902..07899d8 100644
 +        [_unit.leadingAnchor constraintEqualToAnchor:_number.trailingAnchor constant:8],
 +        [_unit.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-16],
 +        [_unit.lastBaselineAnchor constraintEqualToAnchor:_number.lastBaselineAnchor],
-+        [_stageLabel.topAnchor constraintEqualToAnchor:_number.bottomAnchor constant:-12],
++        [_stageLabel.topAnchor constraintEqualToAnchor:_number.bottomAnchor constant:6],   // own line, clear of "remaining"
 +        [_stageLabel.leadingAnchor constraintEqualToAnchor:_remain.leadingAnchor],
 +        [_stageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-24],
 +        [_subtitle.topAnchor constraintEqualToAnchor:_stageLabel.bottomAnchor constant:8],
@@ -37225,7 +37377,7 @@ index bc6a902..07899d8 100644
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -176,7 +275,7 @@ static void log_device(void) {
+@@ -176,7 +276,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -37234,7 +37386,7 @@ index bc6a902..07899d8 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,13 +285,55 @@ static void log_device(void) {
+@@ -186,13 +286,55 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37262,7 +37414,7 @@ index bc6a902..07899d8 100644
 +    // renders as a thick red bar, so shrink it until a real number is on
 +    // screen. Baseline alignment with "s" is by constraint.
 +    BOOL placeholder = failed || (stage == 0 && !_busy);
-+    _number.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:placeholder ? 64 : 150] ?: [UIFont monospacedDigitSystemFontOfSize:placeholder ? 64 : 150 weight:UIFontWeightHeavy];
++    _number.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:placeholder ? 80 : 150] ?: [UIFont monospacedDigitSystemFontOfSize:placeholder ? 80 : 150 weight:UIFontWeightHeavy];
 +    // Tracked English subtitle under the numeral, poster-style.
 +    void (^subtitle)(NSString *) = ^(NSString *s) {
 +        _subtitle.attributedText = [[NSAttributedString alloc] initWithString:s attributes:@{NSKernAttributeName: @1.1, NSFontAttributeName: _subtitle.font, NSForegroundColorAttributeName: UIColor.labelColor}]; };
@@ -37297,7 +37449,7 @@ index bc6a902..07899d8 100644
  // (the respring can take the app down before the system has written a setting changed a moment ago)
  - (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
-@@ -217,11 +358,12 @@ static void log_device(void) {
+@@ -217,11 +359,12 @@ static void log_device(void) {
      if (g_rl_ready) {
          UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
          if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
@@ -37312,7 +37464,7 @@ index bc6a902..07899d8 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +371,7 @@ static void log_device(void) {
+@@ -229,7 +372,7 @@ static void log_device(void) {
          NSArray *args = NSProcessInfo.processInfo.arguments;
          if (g_inj_ready && !rl_start()) {
              rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
@@ -37321,7 +37473,7 @@ index bc6a902..07899d8 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +406,11 @@ static void log_device(void) {
+@@ -264,7 +407,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -37334,7 +37486,7 @@ index bc6a902..07899d8 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +430,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +431,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
