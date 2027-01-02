@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..5166926 100644
+index 237ac61..a043772 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,9 +144,10 @@
@@ -7,7 +7,7 @@ index 237ac61..5166926 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 6;
++				CURRENT_PROJECT_VERSION = 7;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -28,7 +28,7 @@ index 237ac61..5166926 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 6;
++				CURRENT_PROJECT_VERSION = 7;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -44,6 +44,48 @@ index 237ac61..5166926 100644
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
+diff --git a/jinsb/AppDelegate.h b/jinsb/AppDelegate.h
+index 070cd05..33585dd 100644
+--- a/jinsb/AppDelegate.h
++++ b/jinsb/AppDelegate.h
+@@ -2,6 +2,12 @@
+ 
+ #import <UIKit/UIKit.h>
+ 
++// Later, unverified OS releases use a local, read-only diagnostics interface.
++static inline BOOL DuoUsesDiagnosticsMode(void) {
++    NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
++    return os.majorVersion > 27 || (os.majorVersion == 27 && os.minorVersion >= 4);
++}
++
+ @interface AppDelegate : UIResponder <UIApplicationDelegate>
+ 
+ 
+diff --git a/jinsb/AppDelegate.m b/jinsb/AppDelegate.m
+index 8949353..7337458 100644
+--- a/jinsb/AppDelegate.m
++++ b/jinsb/AppDelegate.m
+@@ -11,9 +11,10 @@
+ 
+ 
+ // Hooks point at this app: without it SpringBoard would crash at the next hooked call, so they are removed first.
+-- (void)applicationWillTerminate:(UIApplication *)application { extern int g_rl_ready; extern void rl_hooks_remove_all(void); if (g_rl_ready) rl_hooks_remove_all(); }
++- (void)applicationWillTerminate:(UIApplication *)application { if (DuoUsesDiagnosticsMode()) return; extern int g_rl_ready; extern void rl_hooks_remove_all(void); if (g_rl_ready) rl_hooks_remove_all(); }
+ 
+ - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
++    if (DuoUsesDiagnosticsMode()) return YES;
+     signal(SIGTERM, SIG_IGN); static dispatch_source_t term; term = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0));
+     dispatch_source_set_event_handler(term, ^{ extern int g_rl_ready; extern void rl_hooks_remove_all(void); if (g_rl_ready) rl_hooks_remove_all(); exit(0); }); dispatch_resume(term);
+     // test aid: what the action of the Shortcuts app does, for a start without a window (devicectl ... --no-activate)
+@@ -24,7 +25,7 @@
+ }
+ 
+ // iOS started or woke this app because one of its downloads has ended (KeepRunning.m).
+-- (void)application:(UIApplication *)application handleEventsForBackgroundURLSession:(NSString *)identifier completionHandler:(void (^)(void))done { keep_session_events(identifier, done); }
++- (void)application:(UIApplication *)application handleEventsForBackgroundURLSession:(NSString *)identifier completionHandler:(void (^)(void))done { if (DuoUsesDiagnosticsMode()) { if (done) done(); return; } keep_session_events(identifier, done); }
+ 
+ 
+ #pragma mark - UISceneSession lifecycle
 diff --git a/jinsb/AppInject.m b/jinsb/AppInject.m
 index 747a14d..697456c 100644
 --- a/jinsb/AppInject.m
@@ -36604,10 +36646,106 @@ index 5425d8e..d3de7b7 100644
      dispatch_source_set_event_handler(t, turn); dispatch_resume(t);
  #endif
 diff --git a/jinsb/SceneDelegate.m b/jinsb/SceneDelegate.m
-index 51bf4ee..65e5d9a 100644
+index 51bf4ee..c1fb6e2 100644
 --- a/jinsb/SceneDelegate.m
 +++ b/jinsb/SceneDelegate.m
-@@ -20,9 +20,9 @@
+@@ -1,11 +1,84 @@
+ //  SceneDelegate.m
+ 
+ #import "SceneDelegate.h"
++#import "AppDelegate.h"
+ #import "ViewController.h"
+ #import "Prefs.h"
+ #import "Sources.h"
+ #import "AppInject.h"
+ 
++
++static NSString *DuoDiagnosticText(NSString *en, NSString *zh) {
++    return [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"] ? zh : en;
++}
++
++static NSArray<NSString *> *DuoDiagnosticPluginNames(void) {
++    return @[@"NetHUD", @"2nd", @"MilkyWay", @"Atria", @"Dock5", @"DuoMirror", @"Cylinder", @"RealActionButton", @"ClipLog", @"Themes", @"Fonts", @"KeyboardStyle"];
++}
++
++// The diagnostics screen only reads the application's own Documents directory.
++@interface DuoDiagnosticsController : UITableViewController
++@end
++@implementation DuoDiagnosticsController
++- (void)viewDidLoad {
++    [super viewDidLoad];
++    self.title = @"Duo Pro";
++}
++- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 3; }
++- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
++    return section == 0 ? 3 : section == 1 ? (NSInteger)DuoDiagnosticPluginNames().count : 2;
++}
++- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
++    return @[DuoDiagnosticText(@"System", @"系统"), DuoDiagnosticText(@"Plugins", @"插件"), DuoDiagnosticText(@"Diagnostics", @"诊断")][section];
++}
++- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
++    if (section == 0) return DuoDiagnosticText(@"This iOS release has not been validated. The app is running in read-only diagnostics mode. System modifications and automatic injection are disabled.", @"此 iOS 版本尚未验证。应用正在以只读诊断模式运行，系统修改和自动注入已停用。");
++    if (section == 1) return DuoDiagnosticText(@"Plugins that depend on system modification are unavailable in this mode.", @"此模式下，依赖系统修改的插件不可用。");
++    return nil;
++}
++- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
++    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
++    cell.textLabel.adjustsFontSizeToFitWidth = YES;
++    cell.detailTextLabel.adjustsFontSizeToFitWidth = YES;
++    cell.selectionStyle = UITableViewCellSelectionStyleNone;
++    if (indexPath.section == 0) {
++        NSArray *items = @[DuoDiagnosticText(@"Mode", @"模式"), @"iOS", DuoDiagnosticText(@"App version", @"应用版本")];
++        NSArray *values = @[DuoDiagnosticText(@"Diagnostics", @"诊断模式"), UIDevice.currentDevice.systemVersion ?: @"—", [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"—"];
++        cell.textLabel.text = items[indexPath.row];
++        cell.detailTextLabel.text = values[indexPath.row];
++    } else if (indexPath.section == 1) {
++        cell.textLabel.text = DuoDiagnosticPluginNames()[indexPath.row];
++        cell.detailTextLabel.text = DuoDiagnosticText(@"Unavailable", @"不可用");
++        cell.detailTextLabel.textColor = UIColor.systemOrangeColor;
++    } else if (indexPath.row == 0) {
++        cell.textLabel.text = DuoDiagnosticText(@"View previous log", @"查看历史日志");
++        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
++        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
++    } else {
++        cell.textLabel.text = DuoDiagnosticText(@"Current session", @"本次运行");
++        cell.detailTextLabel.text = DuoDiagnosticText(@"No injection attempted", @"未尝试注入");
++    }
++    return cell;
++}
++- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
++    [tableView deselectRowAtIndexPath:indexPath animated:YES];
++    if (indexPath.section != 2 || indexPath.row != 0) return;
++    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
++    NSString *log = docs ? [NSString stringWithContentsOfFile:[docs stringByAppendingPathComponent:@"jinsb_log.txt"] encoding:NSUTF8StringEncoding error:nil] : nil;
++    if (log.length > 40000) log = [log substringFromIndex:log.length - 40000];
++    UIViewController *vc = [UIViewController new];
++    vc.title = DuoDiagnosticText(@"Previous log", @"历史日志");
++    vc.view.backgroundColor = UIColor.systemBackgroundColor;
++    UITextView *view = [[UITextView alloc] initWithFrame:vc.view.bounds];
++    view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
++    view.editable = NO;
++    view.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
++    view.text = log.length ? log : DuoDiagnosticText(@"No previous log is available.", @"没有可用的历史日志。");
++    [vc.view addSubview:view];
++    [self.navigationController pushViewController:vc animated:YES];
++}
++@end
++
+ @interface SceneDelegate ()
+ 
+ @end
+@@ -17,12 +90,20 @@
+     // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
+     // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
+     // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
++    if (DuoUsesDiagnosticsMode()) {
++        if (![scene isKindOfClass:UIWindowScene.class]) return;
++        if (!self.window) self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
++        DuoDiagnosticsController *diagnostics = [[DuoDiagnosticsController alloc] initWithStyle:UITableViewStyleInsetGrouped];
++        self.window.rootViewController = [[UINavigationController alloc] initWithRootViewController:diagnostics];
++        [self.window makeKeyAndVisible];
++        return;
++    }
      // two tabs: the log with the actions, and the tweaks with their settings (PrefsUI.m)
      prefs_keep_copy();
      UINavigationController *log = [[UINavigationController alloc] initWithRootViewController:[MainViewController shared]];
@@ -37423,10 +37561,16 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..1c333b9 100644
+index bc6a902..24cf938 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
-@@ -8,45 +8,90 @@
+@@ -3,50 +3,99 @@
+ #include <stdatomic.h>
+ #include <sys/mount.h>
+ #import "ViewController.h"
++#import "AppDelegate.h"
+ #import "Inject.h"
+ #import "KeepRunning.h"
  #import "Resident.h"
  #import "Prefs.h"
  #import "Sources.h"
@@ -37472,6 +37616,7 @@ index bc6a902..1c333b9 100644
 +// 3 SpringBoard call channel, 4 starting tweaks, 5 done. The countdown is an
 +// estimate derived from the stage (see MainViewController), never a promise.
 +static _Atomic int gStage; static _Atomic int gFailed;
++static _Atomic int gKernelUnavailable;  // Diagnostic only; never changes the operation.
 +static void progress_set(int stage, int failed) {
 +    int old = atomic_load(&gStage), oldF = atomic_load(&gFailed);
 +    if (stage > old) { atomic_store(&gStage, stage);
@@ -37480,8 +37625,10 @@ index bc6a902..1c333b9 100644
 +    if (atomic_load(&gStage) != old || atomic_load(&gFailed) != oldF)
 +        dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:AppLogDidChange object:nil]; });
 +}
-+static void progress_reset(void) { atomic_store(&gStage, 0); atomic_store(&gFailed, 0); }
++static void progress_reset(void) { atomic_store(&gStage, 0); atomic_store(&gFailed, 0); atomic_store(&gKernelUnavailable, 0); }
 +static void progress_from_log(const char *line) {
++    if (strstr(line, "KRW error -4:") || strstr(line, "kernel read/write not available (-4)"))
++        atomic_store(&gKernelUnavailable, 1);
 +    if (strstr(line, "=== ready ===")) progress_set(5, 0);
 +    else if (strstr(line, "bootstrap failed") || strstr(line, "=== done ===")) { if (atomic_load(&gStage) < 5) progress_set(atomic_load(&gStage), 1); }
 +    else if (strstr(line, "SpringBoard call channel ready") || strstr(line, "target threads armed")) progress_set(3, 0);
@@ -37534,7 +37681,7 @@ index bc6a902..1c333b9 100644
  
  // The copies of models that sessions of earlier versions left in the ANE service's storage (#68): no app may open that
  // folder, but iOS has a daily job that deletes every copy whose original is gone, and SpringBoard may start it at any
-@@ -78,7 +123,7 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
+@@ -78,7 +127,7 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
  static NSString *const kUnsettled = @"injectUnsettled";
  static BOOL pref_on(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForKey:key]; }
  static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefaults setBool:on forKey:key]; CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication); }
@@ -37543,7 +37690,7 @@ index bc6a902..1c333b9 100644
  static BOOL g_unasked;       // the injection that begins now was started by KeepRunning.m
  
  // What a report needs and people forget to say: the device, its iOS build, the tweaks from sources with their versions.
-@@ -89,8 +134,7 @@ static void log_device(void) {
+@@ -89,8 +138,7 @@ static void log_device(void) {
      rl_log(@"[INFO] from sources: %@", a.count ? [a componentsJoinedByString:@", "] : @"none");
  }
  
@@ -37553,7 +37700,7 @@ index bc6a902..1c333b9 100644
  @end
  @interface JinsbSettingsViewController : UITableViewController
  @end
-@@ -98,18 +142,27 @@ static void log_device(void) {
+@@ -98,18 +146,27 @@ static void log_device(void) {
  - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
  - (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Settings");
      [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:UIApplicationBackgroundRefreshStatusDidChangeNotification object:nil]; }
@@ -37589,7 +37736,7 @@ index bc6a902..1c333b9 100644
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; if (ip.section != 1) { set_pref(key, on); return; }
          keep_set(key, on); if (!ip.row) [tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:1]] withRowAnimation:UITableViewRowAnimationNone]; }] forControlEvents:UIControlEventValueChanged]; cell.accessoryView = sw;
-@@ -118,22 +171,264 @@ static void log_device(void) {
+@@ -118,22 +175,264 @@ static void log_device(void) {
  }
  @end
  
@@ -37865,7 +38012,7 @@ index bc6a902..1c333b9 100644
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -166,6 +461,9 @@ static void log_device(void) {
+@@ -166,6 +465,9 @@ static void log_device(void) {
      [NSNotificationCenter.defaultCenter addObserverForName:LastCallEnded object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
          self->_ended = YES; self->_crashed = n.userInfo[@"who"]; self->_crashCall = n.userInfo[@"what"]; [self showCrash]; }];
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showCrash) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -37875,7 +38022,7 @@ index bc6a902..1c333b9 100644
      BOOL byArgs = [args containsObject:@"inject"] || [args containsObject:@"local"] || [args containsObject:@"ktest"] || [args containsObject:@"respring"];
      if (pref_on(kInjectOnLaunch) && !byArgs) {
          if (_crashed) app_log("[INJ] inject on launch skipped: SpringBoard ended during a call of a tweak");
-@@ -176,7 +474,7 @@ static void log_device(void) {
+@@ -176,7 +478,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -37884,7 +38031,7 @@ index bc6a902..1c333b9 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +484,96 @@ static void log_device(void) {
+@@ -186,15 +488,99 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37905,16 +38052,18 @@ index bc6a902..1c333b9 100644
 +// is re-anchored when a stage lands; at zero without the real completion
 +// signal it waits at "almost done" instead of pretending to finish.
 +- (void)refresh {
-+    int stage = atomic_load(&gStage); BOOL failed = atomic_load(&gFailed);
++    int stage = MAX(0, MIN(5, atomic_load(&gStage))); BOOL failed = atomic_load(&gFailed);
++    BOOL kernelUnavailable = atomic_load(&gKernelUnavailable) != 0;
 +    if (g_rl_ready && stage < 5 && !failed) stage = 5;
++    if (kernelUnavailable && !_busy && !g_rl_ready && stage > 0) failed = YES;
 +    static const double frac[] = {0, 0.10, 0.40, 0.70, 0.90, 1.0};
 +    if (stage != _shownStage) { _shownStage = stage; _anchorAt = CFAbsoluteTimeGetCurrent(); _anchorLeft = (1.0 - frac[stage]) * 30.0;
 +        app_log([[NSString stringWithFormat:@"[INJ] stage %d failed %d", stage, failed] UTF8String]); }   // forced to disk: after a restart this says how far it got
 +    _plugins.hidden = !(stage == 5 && !failed);
 +    if (_go) {
-+        BOOL ready = g_rl_ready && inj_target_alive();
++        BOOL ready = !failed && g_rl_ready && inj_target_alive();
 +        BOOL changed = ready && _injectedSet && ![[self selectedSet] isEqualToSet:_injectedSet];
-+        [_go setTitle:changed ? T(@"Apply changes") : ready || stage == 5 ? T(@"Already injected") : T(@"Inject") forState:UIControlStateNormal];
++        [_go setTitle:failed ? T(@"Inject") : changed ? T(@"Apply changes") : ready || stage == 5 ? T(@"Already injected") : T(@"Inject") forState:UIControlStateNormal];
 +        _go.enabled = !_busy;
 +    }
 +    UIColor *lampColor = failed ? UIColor.systemRedColor
@@ -37946,8 +38095,8 @@ index bc6a902..1c333b9 100644
 +        _subtitle.attributedText = [[NSAttributedString alloc] initWithString:s attributes:@{NSKernAttributeName: @1.1, NSFontAttributeName: _subtitle.font, NSForegroundColorAttributeName: UIColor.labelColor}]; };
 +    if (failed) {
 +        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.attributedText = [[NSAttributedString alloc] initWithString:@"—" attributes:@{NSBaselineOffsetAttributeName: @(-30)}]; _unit.text = T(@"s");
-+        _stageLabel.text = names[stage]; subtitle(@"INJECTION FAILED");
-+        _hint.text = T(@"Tap Respring below to restore the status bar, then share the log in Settings to see what happened.");
++        _stageLabel.text = kernelUnavailable ? T(@"Kernel read/write unavailable (-4)") : names[stage]; subtitle(@"INJECTION FAILED");
++        _hint.text = kernelUnavailable ? T(@"The kernel check reported -4. Full plugin operation is unconfirmed. Open the log for the original error.") : T(@"The operation did not confirm success. Open the log for details.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 5) {
@@ -37975,8 +38124,9 @@ index bc6a902..1c333b9 100644
 +    }
 +    _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _unit.text = T(@"s");
 +    double left = _anchorLeft - (CFAbsoluteTimeGetCurrent() - _anchorAt);
-+    if (left <= 0) { _number.attributedText = nil; _number.text = @"0"; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"almost done")];
-+        subtitle(@"ALMOST THERE — WAITING FOR THE TWEAKS"); }
++    if (left <= 0) { _number.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:80] ?: [UIFont monospacedDigitSystemFontOfSize:80 weight:UIFontWeightHeavy];
++        _number.attributedText = [[NSAttributedString alloc] initWithString:@"—" attributes:@{NSBaselineOffsetAttributeName: @(-30)}]; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"Waiting for result")];
++        subtitle(@"WAITING FOR A CONFIRMED RESULT"); }
 +    else { _number.attributedText = nil; _number.text = [NSString stringWithFormat:@"%d", (int)ceil(left)]; _stageLabel.text = names[stage];
 +        subtitle([NSString stringWithFormat:@"THERE ARE %d SECONDS LEFT UNTIL THE TWEAKS ARE INJECTED", (int)ceil(left)]); }
 +    _hint.text = T(@"Estimated from the injection stage, not a promise.");
@@ -37989,7 +38139,7 @@ index bc6a902..1c333b9 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,30 +585,130 @@ static void log_device(void) {
+@@ -206,30 +592,130 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -38059,15 +38209,15 @@ index bc6a902..1c333b9 100644
 +    if (!g_inj_local && [self residentUnchanged]) {
 +        app_log("[INJ] already resident in SpringBoard with the same selection: not injecting again");
 +        [self alert:T(@"Already injected") text:T(@"The tweaks are already injected and running. Change the selection to apply only the difference.") action:nil]; return;
-     }
--    if (_busy) return; _busy = YES; set_pref(kUnsettled, YES); keep_injecting(!g_unasked); g_unasked = NO; UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
++    }
 +    // Cooldown across runs: a fresh attempt right after the last one is
 +    // how a half-finished bootstrap gets walked into again.
 +    double lastTry = [NSUserDefaults.standardUserDefaults doubleForKey:@"injectAttemptAt"];
 +    double since = CFAbsoluteTimeGetCurrent() - lastTry;
 +    if (lastTry > 0 && since < 60) {
 +        [self alert:T(@"Inject") text:[NSString stringWithFormat:T(@"Cooling down after the last attempt. Try again in %d seconds."), (int)ceil(60 - since)] action:nil]; return;
-+    }
+     }
+-    if (_busy) return; _busy = YES; set_pref(kUnsettled, YES); keep_injecting(!g_unasked); g_unasked = NO; UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
 +    // Foreground is a hard requirement for a manual inject: background
 +    // time running out mid-bootstrap is a known stall. Shortcut and
 +    // KeepRunning starts (g_unasked) carry their own background task.
@@ -38131,7 +38281,7 @@ index bc6a902..1c333b9 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +743,13 @@ static void log_device(void) {
+@@ -264,7 +750,13 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -38146,7 +38296,17 @@ index bc6a902..1c333b9 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +769,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -279,20 +771,24 @@ extern double g_inj_latest;       // Inject.m
+ // The action of the Shortcuts app (Shortcuts.swift): iOS has started the app in the background, without a window.
+ void inject_in_background_until(double latest, void (^done)(NSString *why));
+ void inject_in_background(void (^done)(NSString *why)) { inject_in_background_until(0, done); }
+-BOOL inject_is_busy(void) { return MainViewController.shared.busy; }
++BOOL inject_is_busy(void) { return !DuoUsesDiagnosticsMode() && MainViewController.shared.busy; }
+ void inject_in_background_until(double latest, void (^done)(NSString *why)) {      // latest: see g_inj_latest; 0 = a shortcut, 16 s from now
++    if (DuoUsesDiagnosticsMode()) {
++        if (done) dispatch_async(dispatch_get_main_queue(), ^{ done(@"This iOS version is in read-only diagnostics mode."); });
++        return;
++    }
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
@@ -38184,7 +38344,7 @@ index 78a2f0a..be977f4 100644
   }
  }
 diff --git a/jinsb/zh-Hans.lproj/Localizable.strings b/jinsb/zh-Hans.lproj/Localizable.strings
-index 45fbf2a..2b5e79b 100644
+index 45fbf2a..b2bc2dd 100644
 --- a/jinsb/zh-Hans.lproj/Localizable.strings
 +++ b/jinsb/zh-Hans.lproj/Localizable.strings
 @@ -3,7 +3,7 @@
@@ -38296,7 +38456,7 @@ index 45fbf2a..2b5e79b 100644
  "Tweak Setting" = "插件设置";
  "Setting" = "设置";
  "Change" = "更改";
-@@ -226,3 +226,48 @@
+@@ -226,3 +226,52 @@
  "Nothing found." = "未找到结果。";
  "None of them is on" = "均未开启";
  "its repo.json has a mistake: %@" = "其 repo.json 有错误：%@";
@@ -38345,6 +38505,10 @@ index 45fbf2a..2b5e79b 100644
 +"The tweaks are already injected and running. Change the selection to apply only the difference." = "插件已注入并运行中。改选择后只应用差异。";
 +"Cooling down after the last attempt. Try again in %d seconds." = "距上次尝试冷却中，%d 秒后再试。";
 +"Injection is fused for this run after a failure. Close Duo Pro, open it again and tap Inject." = "本次运行注入已熔断。关闭 Duo Pro，重新打开后再点注入。";
++"Kernel read/write unavailable (-4)" = "内核读写不可用（-4）";
++"The kernel check reported -4. Full plugin operation is unconfirmed. Open the log for the original error." = "内核检查返回 -4，完整插件运行状态尚未确认。请打开日志查看原始错误。";
++"The operation did not confirm success. Open the log for details." = "操作未确认成功，请打开日志查看详情。";
++"Waiting for result" = "等待结果";
 diff --git a/source/source.json b/source/source.json
 index 0f8ba44..4b251d8 100644
 --- a/source/source.json
