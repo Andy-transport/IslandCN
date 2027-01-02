@@ -36140,6 +36140,130 @@ index 7389a74..877476a 100644
 -}
 \ No newline at end of file
 +}
+diff --git a/jinsb/Assets.xcassets/TweaksTabIcon.imageset/Contents.json b/jinsb/Assets.xcassets/TweaksTabIcon.imageset/Contents.json
+new file mode 100644
+index 0000000..cef1019
+--- /dev/null
++++ b/jinsb/Assets.xcassets/TweaksTabIcon.imageset/Contents.json
+@@ -0,0 +1,26 @@
++{
++  "images": [
++    {
++      "idiom": "universal",
++      "filename": "TweaksTabIcon@1x.png",
++      "scale": "1x"
++    },
++    {
++      "idiom": "universal",
++      "filename": "TweaksTabIcon@2x.png",
++      "scale": "2x"
++    },
++    {
++      "idiom": "universal",
++      "filename": "TweaksTabIcon@3x.png",
++      "scale": "3x"
++    }
++  ],
++  "info": {
++    "author": "xcode",
++    "version": 1
++  },
++  "properties": {
++    "template-rendering-intent": "template"
++  }
++}
+\ No newline at end of file
+diff --git a/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@1x.png b/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@1x.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..546aee7f4363399036f2c4d0bb4c784202cd5a7b
+GIT binary patch
+literal 523
+zcmV+m0`&cfP)<h;3K|Lk000e1NJLTq0015U0015c1^@s6J20-I0005fNkl<Zc%1Fl
+zJ!@1!6b9gDH&Id3n8FWGNM)rqlFGuyZ?Lx1RxB;GuodxF*yukH`&ih>Dp-k?lEOk`
+zFp1IKwU{&E67Q^YLu_JR7>0Z9%z5X`nVIwQzo9qb-v!KJ{V(G(e&GXNVTe9PT^DpQ
+z9F04+<siNhe)=VX>4JR@Q}`-HJgivkKFnesPjMRe!_Ob{OT<5<2-a~Ki_&(F3*&qE
+ziBoupv$%)1cvi9K4crWpk2q90=N#_f7+y;GeU1HFA^wD;Qbhgen{6uWNAM-)Jdn0~
+zh!vb~BPb@nfk}sH6#WX`#rGlx_#DxmY;#)5aV^GD<jc4w9m;`}p4CYlH4)d4!%~pu
+zJ3sO6ZwGNk&UxwN|1;v8^D1m7aVP8&?-K7k;;v6-E)H$j{BTTsNV*c|;!r}fYV8SI
+ztB9x}ZkEA=IMG7hmumN_BnZynFxK$Cf@1?sAu!vp-wyjXe2=yiw!1NA1`E>j`348t
+z2ucy>EuEHxz$l`6j!W^~YmA+WMP8L8&wTuUB-QF_;=PUjg|vM=NqMeq8k@D)435Vl
+z;4z*kh`kc7=q_!u5*grD_$gl3($(nUx;jChRY(@}3(~G^Nzm_H{00@_hiakkbDaPH
+N002ovPDHLkV1m+d`iuYo
+
+literal 0
+HcmV?d00001
+
+diff --git a/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@2x.png b/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@2x.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3aa27664261ba5a90127e54d350e30ae9e212914
+GIT binary patch
+literal 1039
+zcmV+q1n~QbP)<h;3K|Lk000e1NJLTq002Ay002A)1^@s6I{evk000BlNkl<Zc%1Fp
+z%Zpr95C-sHcTdJKA&$n!Ac_bgapA%z3~t=&N>S8>3w0y76CWFQS-HqU#D$>XD_hY&
+zK|#Ub1B8exi4j3bG&-5+<T1`%7j=&J&SaeF+kLy!w)cZWH*-%{ov-Rtoin$J7A;!*
+zpU}BTdS{x_T}Ma<1s=o0X%R(J3#nior*ITs;4_>~&w5yESl_mIRFE9!IEt5XZCXQb
+z7y@;@^FAKJZ^FYF#W0K51|7`d68wah@GiPagVe&z&Qms^n-(!+qouob6>oz=Z0oh8
+z>pWJl5AWbsyqNT_t4X>p;mycI&njblSah))vx3lRvCh?`=Y=%qc>~1su!M6GJEFAs
+zu;^j|i%IsP@bF(^y-Row-{5T{PGlbllE33m{EDkbrA+LaXGGRMlRlS|?q6_yn$vek
+z4I6tM>`8KF(&wO~qs$8(+?Zs(jt6kA^86gG65D$eN8>-(?BSERAw3(`c=`8t;IQ!E
+z5!|2t{$$d<B)q&LGWV53>fIKjBHT%1w}{O`Y~KRMab24Ck%;A`GzxJ{_KhZwlVOlE
+z{C?al4B8dv{WZ8d&3jL5>*^W2SVz&M5YCG~E_TkP;{4quGXJsk{4oBo@os%n9YvEw
+zxGQ4vfVf%h!(JT3*J<7fvDNcE9xkt=XxMYONvsR6y^2q97rw<O!Wiq7QAMo`JxPQq
+zJ^fW0G<So;<Pj!3n9t@yd8cj!lSr7Yw{9btl%zE_w1lS}E#YZLOL*GR5}tOngr^-X
+z;b})pc-qkto_4f^ryVWf2}iC$RWa5MfSpjQcAJn}9yZG<L^WdG##gt?b%c+aaDJ~`
+z7n@(c=Xcb1it@{;%Jc8*2p$#Tyx;}gu7A=qqFnl;3rQDv!iC=de5jS~fPU)3InL%q
+zLAwwY`_&!B`84+j(UX<s%qF=H3d7~LhZRvYU#LT%2@mIXh3d$%uSnl#xA@(^VO~@Z
+zd&;(@+wg`kTt^V!i$kKs+IM416J0!KY>d^s4Nu};+#@`=Q+=oqhWS!i4~9qZnlMCe
+zkJ=@?d{E6|+c1RJg(vna8&0b6)e-gHL;5d<6{79o7LlMH$9+luS+Sc|#m;#a->KQQ
+zG$`S0)gC?+@m#fZr}8<-S-%IDrSHqiP|0N95_ROUHl}riN9TlBnnX@cgu&LtHqK<9
+zRu;)?VGzRAKFGYdCYwvM+$^&v64a9Dz<XtjIU~bU%A3%*+J{fzO_3`oPlbU{$HN`b
+z+c+m0#H(@IBnlC?$Hb-LWBi<+jlDtqVxi~1_m57C7A;1AzX7*6Aav>p!;}C3002ov
+JPDHLkV1jt-2d4l4
+
+literal 0
+HcmV?d00001
+
+diff --git a/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@3x.png b/jinsb/Assets.xcassets/TweaksTabIcon.imageset/TweaksTabIcon@3x.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2bc0e06990bd681e3d2b6f9f2a9e30a3ed76eca
+GIT binary patch
+literal 1651
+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
+
+literal 0
+HcmV?d00001
+
 diff --git a/jinsb/Hook.m b/jinsb/Hook.m
 index 9bcdcdd..60242ed 100644
 --- a/jinsb/Hook.m
@@ -36162,18 +36286,21 @@ index 9bcdcdd..60242ed 100644
      return NULL;
  }
 diff --git a/jinsb/SceneDelegate.m b/jinsb/SceneDelegate.m
-index 51bf4ee..158898e 100644
+index 51bf4ee..679f0f0 100644
 --- a/jinsb/SceneDelegate.m
 +++ b/jinsb/SceneDelegate.m
-@@ -20,7 +20,7 @@
+@@ -20,9 +20,9 @@
      // two tabs: the log with the actions, and the tweaks with their settings (PrefsUI.m)
      prefs_keep_copy();
      UINavigationController *log = [[UINavigationController alloc] initWithRootViewController:[MainViewController shared]];
 -    log.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Log") image:[UIImage systemImageNamed:@"text.alignleft"] tag:0];
 +    log.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"jinsb" image:[UIImage systemImageNamed:@"text.alignleft"] tag:0];
      UINavigationController *tweaks = [[UINavigationController alloc] initWithRootViewController:[TweaksViewController new]];
-     tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Tweaks") image:[UIImage systemImageNamed:@"slider.horizontal.3"] tag:1];
+-    tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Tweaks") image:[UIImage systemImageNamed:@"slider.horizontal.3"] tag:1];
++    tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Tweaks") image:[UIImage imageNamed:@"TweaksTabIcon"] tag:1];
      UINavigationController *sources = [[UINavigationController alloc] initWithRootViewController:[SourcesViewController new]];
+     sources.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Sources") image:[UIImage systemImageNamed:@"shippingbox"] tag:2];
+     UINavigationController *apps = [[UINavigationController alloc] initWithRootViewController:[AppsViewController new]];
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
 index bc6a902..24bbcfa 100644
 --- a/jinsb/ViewController.m
