@@ -37420,7 +37420,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..aae00dd 100644
+index bc6a902..e4b6d17 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -8,6 +8,7 @@
@@ -37904,7 +37904,7 @@ index bc6a902..aae00dd 100644
 +        subtitle([NSString stringWithFormat:@"THERE ARE %d SECONDS LEFT UNTIL THE TWEAKS ARE INJECTED", (int)ceil(left)]); }
 +    _hint.text = T(@"Estimated from the injection stage, not a promise.");
 +    if (!_tick) { __weak MainViewController *me = self;
-+        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; _tick.tolerance = 0.2;   // battery: coalesce with other timers }
++        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; _tick.tolerance = 0.2; }   // battery: coalesce with other timers
 +}
  // (the respring can take the app down before the system has written a setting changed a moment ago)
 -- (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
