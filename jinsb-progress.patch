@@ -36297,7 +36297,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/jinsb/Hook.m b/jinsb/Hook.m
-index 9bcdcdd..60242ed 100644
+index 9bcdcdd..d3e1d5e 100644
 --- a/jinsb/Hook.m
 +++ b/jinsb/Hook.m
 @@ -587,14 +587,14 @@ static void *deadman_main(void *unused) {
@@ -36305,7 +36305,7 @@ index 9bcdcdd..60242ed 100644
          if (g_frozen) { usleep(100000); up_prev = 0; continue; }
          double up0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 -        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), ~0ull, 0);
-+        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), ~0ull, 0);
++        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), ~0ull, 0);
          double up1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9, all1 = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e9;
          if (g_armed && *(volatile uint8_t *)(g_pumpB.L + DM_MARK)) {
              if (up_prev) rl_log(@"[HOOK] SpringBoard had opened the gate while this app was not answering - closing it again (this beat %.1f s after the last one, %.1f s of them waiting for the pump; the device slept %.1f s in between)", up1 - up_prev, up1 - up0, (all1 - all_prev) - (up1 - up_prev));
@@ -36313,12 +36313,34 @@ index 9bcdcdd..60242ed 100644
              rearm_all(); }
          up_prev = up1; all_prev = all1;
 -        sleep(1);
-+        sleep(2);   // heat: heartbeat every 2 s (deadline 8 s) halves pump wakeups
++        sleep(3);   // heat/stutter: heartbeat every 3 s (deadline 10 s) cuts pump wakeups; the gate opens a little later if this app hangs
      }
      return NULL;
  }
+@@ -628,7 +628,7 @@ static int deadman_setup(void) {
+         uint64_t q = rl_c("dispatch_queue_create", 2, rl_cstr("rl.deadman"), 0ull), src = rl_c("dispatch_source_create", 4, pump_sym("_dispatch_source_type_timer"), 0ull, 0ull, q); if (!q || !src) break;
+         rl_c("dispatch_set_context", 2, src, master);
+         rl_c("dispatch_source_set_event_handler_f", 2, src, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP)));
+-        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
++        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
+         // The end of this app is noticed at once: a process source runs the same list, then answers the exception this app
+         // was working on (which the timer must not do: this app may only be slow, and its own answer still come).
+         uint64_t gone = rl_m_retained(rl_class("NSMutableArray"), "array", 0), ps = gone ? rl_c("dispatch_source_create", 4, pump_sym("_dispatch_source_type_proc"), (uint64_t)getpid(), 0x80000000ull /* DISPATCH_PROC_EXIT */, q) : 0;
+diff --git a/jinsb/KeepRunning.m b/jinsb/KeepRunning.m
+index 1db89f7..e6a9612 100644
+--- a/jinsb/KeepRunning.m
++++ b/jinsb/KeepRunning.m
+@@ -175,7 +175,7 @@ static void watch(void) {
+     void (^look)(void) = ^{ @autoreleasepool {
+         if (!inj_target_alive()) { record(NULL); if (g_kept && g_rec.wanted) dispatch_async(dispatch_get_main_queue(), ^{ springboard_ended(); }); return; }
+         if (!quiet && clock_gettime_nsec_np(CLOCK_MONOTONIC) - since > KEEP_QUIET * NSEC_PER_SEC) { quiet = YES; if (g_kept) record(^(keep_record *r) { keep_fresh(r); }); } } };
+-    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 3); dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
++    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, 2 * NSEC_PER_SEC);   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
+     end = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)g_inj_sbpid, DISPATCH_PROC_EXIT, q); if (end) { dispatch_source_set_event_handler(end, look); dispatch_resume(end); }      // (at once, where iOS allows it)
+ }
+ static NSMutableDictionary<NSString *, id> *g_guards;      // SpringBoard's assertions on apps with tweaks; tweak queue only
 diff --git a/jinsb/Prefs.m b/jinsb/Prefs.m
-index e25be26..ae3e1f1 100644
+index e25be26..c9ce89b 100644
 --- a/jinsb/Prefs.m
 +++ b/jinsb/Prefs.m
 @@ -80,23 +80,23 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
@@ -36349,6 +36371,17 @@ index e25be26..ae3e1f1 100644
          ],
          @"Cylinder": @[
              row(@"effect", @"Effect", PrefChoice, @"Cube", @{ @"options": jinsb_cylinder_options() }),
+@@ -189,6 +189,9 @@ void prefs_keep_copy(void) {
+     rl_log(@"[PREFS] %@", [list componentsJoinedByString:@", "]);
+     __block NSDictionary *last = stored(); static dispatch_queue_t q; q = dispatch_queue_create("rl.settings", DISPATCH_QUEUE_SERIAL);
+     [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+-        dispatch_async(q, ^{ NSDictionary *d = stored(); if ([d isEqual:last]) return; last = d; [d writeToFile:copy_path() atomically:YES]; }); }];
++        // heat: sliders/defaults can change in bursts; write the copy once, 2 s after the last change
++        static dispatch_block_t pending; if (pending) dispatch_block_cancel(pending);
++        pending = dispatch_block_create(0, ^{ dispatch_async(q, ^{ NSDictionary *d = stored(); if ([d isEqual:last]) return; last = d; [d writeToFile:copy_path() atomically:YES]; }); });
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), pending); }];
+     dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
+ }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
 index 14457a0..604d0ac 100644
 --- a/jinsb/PrefsUI.m
@@ -36985,7 +37018,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..c24efde 100644
+index bc6a902..07899d8 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -37020,9 +37053,12 @@ index bc6a902..c24efde 100644
      static pthread_mutex_t fl = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&fl);
      if (gLogFile && ftell(gLogFile) > LOG_MAX) { fclose(gLogFile); gLogFile = NULL; }
      if (!gLogFile) {        // a log that has grown too large becomes jinsb_log_old.txt, in place of the one before it
-@@ -41,12 +60,13 @@ void app_log(const char *line) {
+@@ -39,14 +58,15 @@ void app_log(const char *line) {
+     if (gLogFile) {         // the time, once a minute, on a line of its own
+         time_t now = time(NULL); static _Atomic long last; long m = now / 60;
          if (atomic_exchange(&last, m) != m) { struct tm tm; localtime_r(&now, &tm); char t[48]; strftime(t, sizeof t, "[TIME] %Y-%m-%d %H:%M", &tm); fprintf(gLogFile, "%s\n", t); } }
-     if (gLogFile) { fprintf(gLogFile, "%s\n", line); fflush(gLogFile); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) fcntl(fileno(gLogFile), F_FULLFSYNC); }
+-    if (gLogFile) { fprintf(gLogFile, "%s\n", line); fflush(gLogFile); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) fcntl(fileno(gLogFile), F_FULLFSYNC); }
++    if (gLogFile) { fprintf(gLogFile, "%s\n", line); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) { fflush(gLogFile); fcntl(fileno(gLogFile), F_FULLFSYNC); } }   // heat: ordinary lines stay in the stdio buffer, key lines still forced to disk
      pthread_mutex_unlock(&fl);
 -    NSLog(@"[jinsb] %s", line);
 -    NSString *s = [NSString stringWithUTF8String:line] ?: @"(non-utf8 line)";
@@ -37209,7 +37245,7 @@ index bc6a902..c24efde 100644
 -    if (v.contentOffset.y + v.bounds.size.height - v.adjustedContentInset.bottom < v.contentSize.height - 30) return; self.reading = NO; [self refresh]; }
 -- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; self.reading = NO; [self refresh]; }
 -- (void)refresh { if (self.reading) return; NSString *t = app_log_text(); if (t.length > 60000) t = [t substringFromIndex:t.length - 60000]; _tv.text = t; [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length, 0)]; }
-+- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; }
++- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; [_tick invalidate]; _tick = nil; }   // heat: no countdown ticking off-screen
 +// Estimated seconds left, derived from the real stage: each stage is a
 +// fraction of a typical ~30 s injection (preparing 10%, kernel 40%, channel
 +// 70%, tweaks 90%). Between stage changes it counts down with the clock and
