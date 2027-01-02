@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..b89894a 100644
+index 237ac61..951c7f1 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,7 +144,7 @@
@@ -7,7 +7,7 @@ index 237ac61..b89894a 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 2;
++				CURRENT_PROJECT_VERSION = 3;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
  				INFOPLIST_FILE = "jinsb/Info.plist";
@@ -16,7 +16,7 @@ index 237ac61..b89894a 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 2.6.1;
++				MARKETING_VERSION = 2.6.2;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
@@ -25,7 +25,7 @@ index 237ac61..b89894a 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 2;
++				CURRENT_PROJECT_VERSION = 3;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
  				INFOPLIST_FILE = "jinsb/Info.plist";
@@ -34,7 +34,7 @@ index 237ac61..b89894a 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 2.6.1;
++				MARKETING_VERSION = 2.6.2;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
@@ -36175,7 +36175,7 @@ index 51bf4ee..158898e 100644
      tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Tweaks") image:[UIImage systemImageNamed:@"slider.horizontal.3"] tag:1];
      UINavigationController *sources = [[UINavigationController alloc] initWithRootViewController:[SourcesViewController new]];
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..a02040e 100644
+index bc6a902..24bbcfa 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -36268,12 +36268,12 @@ index bc6a902..a02040e 100644
      NSString *key = @[@[kInjectOnLaunch, kReturnHome], @[kKeepRunning, kKeepAfterRestart, kKeepApps], @[kResident]][ip.section][ip.row];
      cell.textLabel.text = @[@[T(@"Inject on launch"), T(@"Return to Home Screen")], @[T(@"Keep the tweaks running"), T(@"Also after a restart of the iPhone"), T(@"Apps with tweaks cannot be swiped away")], @[T(@"Stay without jinsb")]][ip.section][ip.row];
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
-@@ -118,22 +146,78 @@ static void log_device(void) {
+@@ -118,22 +146,93 @@ static void log_device(void) {
  }
  @end
  
 -@implementation MainViewController { UITextView *_tv; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); }
-+@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_hint; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); }
++@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); }
  + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
  - (BOOL)busy { return _busy; }
  - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
@@ -36282,42 +36282,56 @@ index bc6a902..a02040e 100644
 -    _tv = [[UITextView alloc] initWithFrame:self.view.bounds]; _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 -    _tv.editable = NO; _tv.delegate = self; _tv.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular]; [self.view addSubview:_tv];
 +    [super viewDidLoad]; self.title = @"jinsb";
-+    // Countdown-poster home screen: dark ground, white title, a red rule and
-+    // one huge red number. Native views only; no log/code text is shown.
-+    self.view.backgroundColor = UIColor.blackColor;
-+    self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
++    // Countdown-poster home screen: semantic colours throughout, so light
++    // mode is a light ground with dark text and dark mode the reverse; the
++    // red rule/number/button stay red in both. No log/code text is shown.
++    self.view.backgroundColor = UIColor.systemBackgroundColor;
++    self.navigationController.navigationBar.tintColor = UIColor.labelColor;
 +    UILabel *(^label)(UIFont *, UIColor *) = ^(UIFont *f, UIColor *c) { UILabel *l = [UILabel new]; l.font = f; l.textColor = c; l.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:l]; return l; };
-+    _title = label([UIFont systemFontOfSize:30 weight:UIFontWeightBold], UIColor.whiteColor);
-+    _remain = label([UIFont systemFontOfSize:22 weight:UIFontWeightSemibold], UIColor.whiteColor);
-+    _number = label([UIFont monospacedDigitSystemFontOfSize:120 weight:UIFontWeightHeavy], UIColor.systemRedColor);
-+    _unit = label([UIFont systemFontOfSize:30 weight:UIFontWeightBold], UIColor.whiteColor);
-+    _stageLabel = label([UIFont systemFontOfSize:15 weight:UIFontWeightRegular], [UIColor colorWithWhite:0.75 alpha:1]);
-+    _hint = label([UIFont systemFontOfSize:13 weight:UIFontWeightRegular], [UIColor colorWithWhite:0.55 alpha:1]);
++    // Poster typography: heavy gothic title, "remaining" beside (not above)
++    // an oversized condensed red numeral, unit at its lower baseline, a
++    // small red stage line and a tracked English subtitle underneath.
++    _title = label([UIFont systemFontOfSize:32 weight:UIFontWeightHeavy], UIColor.labelColor);
++    _title.adjustsFontSizeToFitWidth = YES; _title.minimumScaleFactor = 0.8;
++    _remain = label([UIFont systemFontOfSize:32 weight:UIFontWeightHeavy], UIColor.labelColor);
++    _number = label([UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:150] ?: [UIFont monospacedDigitSystemFontOfSize:150 weight:UIFontWeightHeavy], UIColor.systemRedColor);
++    _number.adjustsFontSizeToFitWidth = YES; _number.minimumScaleFactor = 0.6;
++    _unit = label([UIFont systemFontOfSize:26 weight:UIFontWeightHeavy], UIColor.labelColor);
++    _stageLabel = label([UIFont systemFontOfSize:15 weight:UIFontWeightBold], UIColor.systemRedColor);
++    _subtitle = label([UIFont systemFontOfSize:13 weight:UIFontWeightSemibold], UIColor.labelColor);
++    _subtitle.numberOfLines = 2;
++    _hint = label([UIFont systemFontOfSize:13 weight:UIFontWeightRegular], UIColor.secondaryLabelColor);
 +    _hint.numberOfLines = 0;
 +    UIView *rule = [UIView new]; rule.backgroundColor = UIColor.systemRedColor; rule.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:rule];
 +    _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-+    _bar.progressTintColor = UIColor.systemRedColor; _bar.trackTintColor = [UIColor colorWithWhite:0.25 alpha:1];
++    _bar.progressTintColor = UIColor.systemRedColor; _bar.trackTintColor = UIColor.systemFillColor;
 +    _bar.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:_bar];
 +    UILayoutGuide *g = self.view.safeAreaLayoutGuide;
 +    [NSLayoutConstraint activateConstraints:@[
-+        [_title.topAnchor constraintEqualToAnchor:g.topAnchor constant:36],
++        [_title.topAnchor constraintEqualToAnchor:g.topAnchor constant:28],
 +        [_title.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
-+        [rule.topAnchor constraintEqualToAnchor:_title.bottomAnchor constant:18],
++        [_title.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-24],
++        [_number.topAnchor constraintEqualToAnchor:_title.bottomAnchor constant:2],
++        [_number.leadingAnchor constraintEqualToAnchor:_remain.trailingAnchor constant:10],
++        [_remain.topAnchor constraintEqualToAnchor:_number.topAnchor constant:38],
++        [_remain.leadingAnchor constraintEqualToAnchor:rule.trailingAnchor constant:16],
++        [rule.topAnchor constraintEqualToAnchor:_remain.topAnchor constant:-2],
 +        [rule.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
 +        [rule.widthAnchor constraintEqualToConstant:4],
-+        [rule.heightAnchor constraintEqualToConstant:150],
-+        [_remain.topAnchor constraintEqualToAnchor:rule.topAnchor constant:6],
-+        [_remain.leadingAnchor constraintEqualToAnchor:rule.trailingAnchor constant:18],
-+        [_number.topAnchor constraintEqualToAnchor:_remain.bottomAnchor constant:2],
-+        [_number.leadingAnchor constraintEqualToAnchor:_remain.leadingAnchor],
++        [rule.bottomAnchor constraintEqualToAnchor:_subtitle.bottomAnchor],
 +        [_unit.leadingAnchor constraintEqualToAnchor:_number.trailingAnchor constant:8],
++        [_unit.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-16],
 +        [_unit.lastBaselineAnchor constraintEqualToAnchor:_number.lastBaselineAnchor],
-+        [_bar.topAnchor constraintEqualToAnchor:rule.bottomAnchor constant:26],
++        [_stageLabel.topAnchor constraintEqualToAnchor:_number.bottomAnchor constant:-12],
++        [_stageLabel.leadingAnchor constraintEqualToAnchor:_remain.leadingAnchor],
++        [_stageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:g.trailingAnchor constant:-24],
++        [_subtitle.topAnchor constraintEqualToAnchor:_stageLabel.bottomAnchor constant:8],
++        [_subtitle.leadingAnchor constraintEqualToAnchor:_remain.leadingAnchor],
++        [_subtitle.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
++        [_bar.topAnchor constraintEqualToAnchor:_subtitle.bottomAnchor constant:18],
 +        [_bar.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
 +        [_bar.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
-+        [_stageLabel.topAnchor constraintEqualToAnchor:_bar.bottomAnchor constant:14],
-+        [_stageLabel.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
-+        [_hint.topAnchor constraintEqualToAnchor:_stageLabel.bottomAnchor constant:8],
++        [_hint.topAnchor constraintEqualToAnchor:_bar.bottomAnchor constant:12],
 +        [_hint.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
 +        [_hint.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
 +    ]];
@@ -36342,22 +36356,23 @@ index bc6a902..a02040e 100644
 +    UIButton *re = [UIButton buttonWithType:UIButtonTypeSystem];
 +    [re setTitle:T(@"Respring") forState:UIControlStateNormal];
 +    re.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
-+    [re setTitleColor:[UIColor colorWithWhite:0.75 alpha:1] forState:UIControlStateNormal];
++    [re setTitleColor:UIColor.secondaryLabelColor forState:UIControlStateNormal];
 +    re.translatesAutoresizingMaskIntoConstraints = NO;
 +    [re addTarget:self action:@selector(respring) forControlEvents:UIControlEventTouchUpInside];
 +    [self.view addSubview:re];
 +    [NSLayoutConstraint activateConstraints:@[
-+        [go.topAnchor constraintEqualToAnchor:_hint.bottomAnchor constant:36],
++        [go.topAnchor constraintEqualToAnchor:_hint.bottomAnchor constant:28],
 +        [go.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
 +        [go.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
 +        [go.heightAnchor constraintEqualToConstant:56],
 +        [re.topAnchor constraintEqualToAnchor:go.bottomAnchor constant:10],
 +        [re.centerXAnchor constraintEqualToAnchor:g.centerXAnchor],
 +    ]];
++    [self refresh];   // placeholder sizing from the first frame, not after appear
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -176,7 +260,7 @@ static void log_device(void) {
+@@ -176,7 +275,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -36366,7 +36381,7 @@ index bc6a902..a02040e 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,13 +270,45 @@ static void log_device(void) {
+@@ -186,13 +285,55 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -36390,28 +36405,38 @@ index bc6a902..a02040e 100644
 +    if (stage != _shownStage) { _shownStage = stage; _anchorAt = CFAbsoluteTimeGetCurrent(); _anchorLeft = (1.0 - frac[stage]) * 30.0; }
 +    NSArray *names = @[T(@"Not injected yet"), T(@"Preparing"), T(@"Kernel stage"), T(@"Connecting to SpringBoard"), T(@"Starting tweaks"), T(@"Injection complete")];
 +    _bar.progress = (float)frac[stage];
++    // Idle/failed show a placeholder dash: at the countdown's 150 pt it
++    // renders as a thick red bar, so shrink it until a real number is on
++    // screen. Baseline alignment with "s" is by constraint.
++    BOOL placeholder = failed || (stage == 0 && !_busy);
++    _number.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:placeholder ? 64 : 150] ?: [UIFont monospacedDigitSystemFontOfSize:placeholder ? 64 : 150 weight:UIFontWeightHeavy];
++    // Tracked English subtitle under the numeral, poster-style.
++    void (^subtitle)(NSString *) = ^(NSString *s) {
++        _subtitle.attributedText = [[NSAttributedString alloc] initWithString:s attributes:@{NSKernAttributeName: @1.1, NSFontAttributeName: _subtitle.font, NSForegroundColorAttributeName: UIColor.labelColor}]; };
 +    if (failed) {
 +        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
-+        _stageLabel.text = names[stage];
++        _stageLabel.text = names[stage]; subtitle(@"INJECTION FAILED");
 +        _hint.text = T(@"Share the log in Settings to see what happened.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 5) {
 +        _title.text = T(@"Injection complete"); _remain.text = T(@"Remaining"); _number.text = @"0"; _unit.text = T(@"s");
-+        _stageLabel.text = names[5];
++        _stageLabel.text = names[5]; subtitle(@"THE TWEAKS ARE INJECTED");
 +        _hint.text = T(@"The tweaks are running. You can close jinsb; a respring or restart ends them.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 0 && !_busy) {
 +        _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
-+        _stageLabel.text = names[0];
++        _stageLabel.text = names[0]; subtitle(@"THE TWEAKS ARE NOT INJECTED YET");
 +        _hint.text = T(@"Tap Inject below to start.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
-+    _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining (estimated)"); _unit.text = T(@"s");
++    _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _unit.text = T(@"s");
 +    double left = _anchorLeft - (CFAbsoluteTimeGetCurrent() - _anchorAt);
-+    if (left <= 0) { _number.text = @"0"; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"almost done")]; }
-+    else { _number.text = [NSString stringWithFormat:@"%d", (int)ceil(left)]; _stageLabel.text = names[stage]; }
++    if (left <= 0) { _number.text = @"0"; _stageLabel.text = [NSString stringWithFormat:@"%@ · %@", names[stage], T(@"almost done")];
++        subtitle(@"ALMOST THERE — WAITING FOR THE TWEAKS"); }
++    else { _number.text = [NSString stringWithFormat:@"%d", (int)ceil(left)]; _stageLabel.text = names[stage];
++        subtitle([NSString stringWithFormat:@"THERE ARE %d SECONDS LEFT UNTIL THE TWEAKS ARE INJECTED", (int)ceil(left)]); }
 +    _hint.text = T(@"Estimated from the injection stage, not a promise.");
 +    if (!_tick) { __weak MainViewController *me = self;
 +        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; }
@@ -36419,7 +36444,7 @@ index bc6a902..a02040e 100644
  // (the respring can take the app down before the system has written a setting changed a moment ago)
  - (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
-@@ -221,7 +337,8 @@ static void log_device(void) {
+@@ -221,7 +362,8 @@ static void log_device(void) {
              [a addAction:[UIAlertAction actionWithTitle:T(@"Start again") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSString *wait = keep_restart(); if (wait) [self alert:T(@"Start again") text:wait action:nil]; }]]; }
          [a addAction:[UIAlertAction actionWithTitle:keep_is_on(kKeepRunning) ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
      }
@@ -36429,7 +36454,7 @@ index bc6a902..a02040e 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -264,7 +381,11 @@ static void log_device(void) {
+@@ -264,7 +406,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
