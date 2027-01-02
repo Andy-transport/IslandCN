@@ -37422,10 +37422,10 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..e4b6d17 100644
+index bc6a902..16cad86 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
-@@ -8,6 +8,7 @@
+@@ -8,45 +8,90 @@
  #import "Resident.h"
  #import "Prefs.h"
  #import "Sources.h"
@@ -37433,12 +37433,39 @@ index bc6a902..e4b6d17 100644
  
  #import "Kernel.h"
  extern int inject_bootstrap(void);  // Inject.m
-@@ -25,10 +26,30 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
+ #import "Bridge.h"
+ #import "LastCall.h"
+ #import "Sources.h"
++#include <errno.h>
+ #include <fcntl.h>
+ #include <mach/mach.h>
++#include <signal.h>
++#include <unistd.h>
+ #include <objc/message.h>
+ extern int g_inj_local; extern int inject_local(void); extern int g_inj_ready; extern uint64_t g_inj_sbpid; extern void rl_selftest(void);
+-static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[INJ] RESULT: target threads armed" : r ? "[INJ] RESULT: bootstrap failed" : "[INJ] RESULT: SpringBoard call channel ready"); }
++static void breadcrumb(const char *what) {
++    // Stage breadcrumb on disk BEFORE the risky step (borrowing a
++    // SpringBoard thread, retargeting its exception port): if the device
++    // dies inside it, the next launch and the log both name the step.
++    char buf[160]; snprintf(buf, sizeof buf, "[INJ] breadcrumb: %s", what); app_log(buf);
++    [NSUserDefaults.standardUserDefaults setObject:@(what) forKey:@"injectBreadcrumb"];
++    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
++}
++static void inject_hook(void) {
++    breadcrumb("before borrowing SpringBoard thread / exception port");
++    int r = inject_bootstrap();
++    breadcrumb(r ? "bootstrap returned failure" : "bootstrap returned, channel ready");
++    app_log(r == 2 ? "[INJ] RESULT: target threads armed" : r ? "[INJ] RESULT: bootstrap failed" : "[INJ] RESULT: SpringBoard call channel ready");
++}
+ 
+ #include <pthread.h>
+ #include <sys/stat.h>
  #include <sys/sysctl.h>
  #define LOG_MAX 4000000
  NSString *const AppLogDidChange = @"AppLogDidChange";
 -static NSMutableString *gLog; static FILE *gLogFile;
-+static FILE *gLogFile;
++static int gLogFd = -1;
 +// Injection progress for the home screen (no log text is shown there any more).
 +// Stages follow the real flow: 0 not injected, 1 preparing, 2 kernel session,
 +// 3 SpringBoard call channel, 4 starting tweaks, 5 done. The countdown is an
@@ -37464,14 +37491,32 @@ index bc6a902..e4b6d17 100644
  void app_log(const char *line) {
 -    static dispatch_once_t once; dispatch_once(&once, ^{ gLog = [NSMutableString string]; });
      static pthread_mutex_t fl = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&fl);
-     if (gLogFile && ftell(gLogFile) > LOG_MAX) { fclose(gLogFile); gLogFile = NULL; }
-     if (!gLogFile) {        // a log that has grown too large becomes jinsb_log_old.txt, in place of the one before it
-@@ -39,14 +60,15 @@ void app_log(const char *line) {
-     if (gLogFile) {         // the time, once a minute, on a line of its own
-         time_t now = time(NULL); static _Atomic long last; long m = now / 60;
-         if (atomic_exchange(&last, m) != m) { struct tm tm; localtime_r(&now, &tm); char t[48]; strftime(t, sizeof t, "[TIME] %Y-%m-%d %H:%M", &tm); fprintf(gLogFile, "%s\n", t); } }
+-    if (gLogFile && ftell(gLogFile) > LOG_MAX) { fclose(gLogFile); gLogFile = NULL; }
+-    if (!gLogFile) {        // a log that has grown too large becomes jinsb_log_old.txt, in place of the one before it
+-        NSString *f = [Docs() stringByAppendingPathComponent:@"jinsb_log.txt"]; struct stat st;
++    NSString *f = [Docs() stringByAppendingPathComponent:@"jinsb_log.txt"]; struct stat st;
++    if (gLogFd >= 0 && !fstat(gLogFd, &st) && st.st_size > LOG_MAX) { close(gLogFd); gLogFd = -1; }
++    if (gLogFd < 0) {
+         if (!stat(f.fileSystemRepresentation, &st) && st.st_size > LOG_MAX) rename(f.fileSystemRepresentation, [Docs() stringByAppendingPathComponent:@"jinsb_log_old.txt"].fileSystemRepresentation);
+-        gLogFile = fopen(f.fileSystemRepresentation, "a"); if (gLogFile) fseek(gLogFile, 0, SEEK_END); }
+-    // lines of the injection are forced to disk: after a kernel panic they are the only record of how far it got
+-    if (gLogFile) {         // the time, once a minute, on a line of its own
+-        time_t now = time(NULL); static _Atomic long last; long m = now / 60;
+-        if (atomic_exchange(&last, m) != m) { struct tm tm; localtime_r(&now, &tm); char t[48]; strftime(t, sizeof t, "[TIME] %Y-%m-%d %H:%M", &tm); fprintf(gLogFile, "%s\n", t); } }
 -    if (gLogFile) { fprintf(gLogFile, "%s\n", line); fflush(gLogFile); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) fcntl(fileno(gLogFile), F_FULLFSYNC); }
-+    if (gLogFile) { fprintf(gLogFile, "%s\n", line); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) { fflush(gLogFile); fcntl(fileno(gLogFile), F_FULLFSYNC); } }   // heat: ordinary lines stay in the stdio buffer, key lines still forced to disk
++        gLogFd = open(f.fileSystemRepresentation, O_WRONLY | O_CREAT | O_APPEND, 0644); }
++    if (gLogFd >= 0) {
++        // Atomic append: the whole entry (minute stamp when due, then the
++        // line) goes out in one write() on an O_APPEND descriptor, so a
++        // panic or kill mid-write cannot leave a torn half-line, and key
++        // lines are fsynced before the step they describe is taken.
++        char head[64] = {0}; time_t now = time(NULL); static _Atomic long last; long m = now / 60;
++        if (atomic_exchange(&last, m) != m) { struct tm tm; localtime_r(&now, &tm); strftime(head, sizeof head, "[TIME] %Y-%m-%d %H:%M\n", &tm); }
++        size_t hn = strlen(head), ln = strlen(line);
++        char *buf = malloc(hn + ln + 1);
++        if (buf) { memcpy(buf, head, hn); memcpy(buf + hn, line, ln); buf[hn + ln] = '\n';
++            ssize_t w = write(gLogFd, buf, hn + ln + 1); (void)w; free(buf); }
++        if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) fcntl(gLogFd, F_FULLFSYNC); }
      pthread_mutex_unlock(&fl);
 -    NSLog(@"[jinsb] %s", line);
 -    NSString *s = [NSString stringWithUTF8String:line] ?: @"(non-utf8 line)";
@@ -37488,7 +37533,7 @@ index bc6a902..e4b6d17 100644
  
  // The copies of models that sessions of earlier versions left in the ANE service's storage (#68): no app may open that
  // folder, but iOS has a daily job that deletes every copy whose original is gone, and SpringBoard may start it at any
-@@ -78,7 +100,7 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
+@@ -78,7 +123,7 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
  static NSString *const kUnsettled = @"injectUnsettled";
  static BOOL pref_on(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForKey:key]; }
  static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefaults setBool:on forKey:key]; CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication); }
@@ -37497,7 +37542,7 @@ index bc6a902..e4b6d17 100644
  static BOOL g_unasked;       // the injection that begins now was started by KeepRunning.m
  
  // What a report needs and people forget to say: the device, its iOS build, the tweaks from sources with their versions.
-@@ -89,8 +111,7 @@ static void log_device(void) {
+@@ -89,8 +134,7 @@ static void log_device(void) {
      rl_log(@"[INFO] from sources: %@", a.count ? [a componentsJoinedByString:@", "] : @"none");
  }
  
@@ -37507,7 +37552,7 @@ index bc6a902..e4b6d17 100644
  @end
  @interface JinsbSettingsViewController : UITableViewController
  @end
-@@ -98,18 +119,27 @@ static void log_device(void) {
+@@ -98,18 +142,27 @@ static void log_device(void) {
  - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
  - (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Settings");
      [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:UIApplicationBackgroundRefreshStatusDidChangeNotification object:nil]; }
@@ -37543,7 +37588,7 @@ index bc6a902..e4b6d17 100644
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; if (ip.section != 1) { set_pref(key, on); return; }
          keep_set(key, on); if (!ip.row) [tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:1]] withRowAnimation:UITableViewRowAnimationNone]; }] forControlEvents:UIControlEventValueChanged]; cell.accessoryView = sw;
-@@ -118,22 +148,245 @@ static void log_device(void) {
+@@ -118,22 +171,248 @@ static void log_device(void) {
  }
  @end
  
@@ -37655,10 +37700,14 @@ index bc6a902..e4b6d17 100644
 +}
 +@end
 +
-+@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIView *_logDot; BOOL _logSeen; }
++@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIView *_logDot; BOOL _logSeen; UIButton *_go; NSSet<NSString *> *_injectedSet; BOOL _abortBg; BOOL _fused; }
  + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
  - (BOOL)busy { return _busy; }
- - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
+-- (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
++- (void)injectThen:(void (^)(void))done {
++    if (_fused && !_busy) { app_log("[INJ] fused: automatic injection silently skipped"); if (done) done(); return; }
++    void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject];
++}
  - (void)viewDidLoad {
 -    [super viewDidLoad]; self.title = @"jinsb"; self.view.backgroundColor = UIColor.systemBackgroundColor;
 -    _tv = [[UITextView alloc] initWithFrame:self.view.bounds]; _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -37745,7 +37794,7 @@ index bc6a902..e4b6d17 100644
 +    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:lamp];
 +    // Simple home: one big Inject button and a quiet Respring below the
 +    // countdown; share/clean live in Settings (gear, top left).
-+    UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem];
++    UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem]; _go = go;
 +    [go setTitle:T(@"Inject") forState:UIControlStateNormal];
 +    go.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
 +    [go setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
@@ -37799,7 +37848,7 @@ index bc6a902..e4b6d17 100644
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -166,6 +419,9 @@ static void log_device(void) {
+@@ -166,6 +445,9 @@ static void log_device(void) {
      [NSNotificationCenter.defaultCenter addObserverForName:LastCallEnded object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
          self->_ended = YES; self->_crashed = n.userInfo[@"who"]; self->_crashCall = n.userInfo[@"what"]; [self showCrash]; }];
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showCrash) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -37809,7 +37858,7 @@ index bc6a902..e4b6d17 100644
      BOOL byArgs = [args containsObject:@"inject"] || [args containsObject:@"local"] || [args containsObject:@"ktest"] || [args containsObject:@"respring"];
      if (pref_on(kInjectOnLaunch) && !byArgs) {
          if (_crashed) app_log("[INJ] inject on launch skipped: SpringBoard ended during a call of a tweak");
-@@ -176,7 +432,7 @@ static void log_device(void) {
+@@ -176,7 +458,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -37818,7 +37867,7 @@ index bc6a902..e4b6d17 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +442,87 @@ static void log_device(void) {
+@@ -186,15 +468,93 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37845,6 +37894,12 @@ index bc6a902..e4b6d17 100644
 +    if (stage != _shownStage) { _shownStage = stage; _anchorAt = CFAbsoluteTimeGetCurrent(); _anchorLeft = (1.0 - frac[stage]) * 30.0;
 +        app_log([[NSString stringWithFormat:@"[INJ] stage %d failed %d", stage, failed] UTF8String]); }   // forced to disk: after a restart this says how far it got
 +    _plugins.hidden = !(stage == 5 && !failed);
++    if (_go) {
++        BOOL ready = g_rl_ready && inj_target_alive();
++        BOOL changed = ready && _injectedSet && ![[self selectedSet] isEqualToSet:_injectedSet];
++        [_go setTitle:changed ? T(@"Apply changes") : ready || stage == 5 ? T(@"Already injected") : T(@"Inject") forState:UIControlStateNormal];
++        _go.enabled = !_busy;
++    }
 +    _logDot.backgroundColor = failed ? UIColor.systemRedColor
 +        : stage == 5 ? UIColor.systemGreenColor
 +        : (_busy || (stage >= 1 && stage < 5)) ? UIColor.systemYellowColor : UIColor.systemGrayColor;
@@ -37914,7 +37969,7 @@ index bc6a902..e4b6d17 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,9 +534,13 @@ static void log_device(void) {
+@@ -206,30 +566,130 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -37927,20 +37982,79 @@ index bc6a902..e4b6d17 100644
 +    if (item) share.popoverPresentationController.barButtonItem = item;
 +    else { share.popoverPresentationController.sourceView = self.view; share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1); }
 +    [self presentViewController:share animated:YES completion:nil];
++}
++- (NSSet<NSString *> *)selectedSet {
++    NSMutableSet *s = [NSMutableSet set];
++    for (NSString *n in rl_tweak_names()) if (![n isEqualToString:@"selftest"] && rl_tweak_fits(n) && rl_tweak_on(n)) [s addObject:n];
++    for (NSDictionary *p in sources_installed()) if (!p[@"app"] && rl_device_fits(p[@"only"]) && rl_tweak_on(p[@"id"])) [s addObject:p[@"id"]];
++    return s;
++}
++- (void)rememberInjected {
++    _injectedSet = [self selectedSet];
++    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
++    [d setObject:_injectedSet.allObjects forKey:@"injectedSet"];
++    [d setInteger:(NSInteger)g_inj_sbpid forKey:@"injectedSbPid"];
++    [d setDouble:CFAbsoluteTimeGetCurrent() forKey:@"injectedAt"];
++    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
++}
++- (BOOL)residentUnchanged {
++    // Tweaks from an earlier run may still live in SpringBoard (resident)
++    // while this process has no channel: same SpringBoard pid and the
++    // same selection means there is nothing to inject again. Walking the
++    // full kernel/bootstrap flow anyway is what stalled mid-bootstrap.
++    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
++    NSArray *saved = [d arrayForKey:@"injectedSet"];
++    NSInteger pid = [d integerForKey:@"injectedSbPid"];
++    if (!saved.count || pid <= 0) return NO;
++    if (kill((pid_t)pid, 0) && errno == ESRCH) return NO;
++    return [[NSSet setWithArray:saved] isEqualToSet:[self selectedSet]];
++}
++- (void)applyDelta {
++    // Already ready and only the selection changed: start/stop just the
++    // difference over the existing channel, no kernel, no bootstrap.
++    NSSet *now = [self selectedSet];
++    NSMutableSet *added = [now mutableCopy]; [added minusSet:_injectedSet ?: [NSSet set]];
++    NSMutableSet *removed = [(_injectedSet ?: [NSSet set]) mutableCopy]; [removed minusSet:now];
++    NSArray *scripts = [sources_installed() valueForKey:@"id"];
++    for (NSString *n in added) dispatch_async(rl_tweak_queue(), ^{ if ([scripts containsObject:n]) tweak_script_set_active(n, YES); else rl_tweak_switched(n, YES); });
++    for (NSString *n in removed) dispatch_async(rl_tweak_queue(), ^{ if ([scripts containsObject:n]) tweak_script_set_active(n, NO); else rl_tweak_switched(n, NO); });
++    app_log([[NSString stringWithFormat:@"[INJ] incremental: +%lu -%lu, no re-bootstrap", (unsigned long)added.count, (unsigned long)removed.count] UTF8String]);
++    [self rememberInjected]; [self refresh];
  }
  - (void)inject {
      // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
-@@ -217,11 +549,39 @@ static void log_device(void) {
+     // thread again and stops it for good: the phone freezes. Once per run of the app is all it takes.
++    if (_busy) return;
++    if (_fused) { _hint.text = T(@"Injection is fused for this run after a failure. Close Duo Pro, open it again and tap Inject."); return; }
+     if (g_rl_ready && !inj_target_alive()) { [self alert:T(@"Inject") text:T(@"SpringBoard has restarted, so the tweaks have stopped. Close this app, open it again and tap Inject.") action:nil]; return; }
      if (g_rl_ready) {
-         UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
-         if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
+-        UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
+-        if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
 -            a.message = T(@"The tweaks are running. To start other tweaks, jinsb has to start again: it closes, and the tweaks are back after about half a minute.");
-+            a.message = T(@"The tweaks are running. To start other tweaks, Duo Pro has to start again: it closes, and the tweaks are back after about half a minute.");
-             [a addAction:[UIAlertAction actionWithTitle:T(@"Start again") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSString *wait = keep_restart(); if (wait) [self alert:T(@"Start again") text:wait action:nil]; }]]; }
-         [a addAction:[UIAlertAction actionWithTitle:keep_is_on(kKeepRunning) ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
+-            [a addAction:[UIAlertAction actionWithTitle:T(@"Start again") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSString *wait = keep_restart(); if (wait) [self alert:T(@"Start again") text:wait action:nil]; }]]; }
+-        [a addAction:[UIAlertAction actionWithTitle:keep_is_on(kKeepRunning) ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
++        if (_injectedSet && ![[self selectedSet] isEqualToSet:_injectedSet]) { [self applyDelta]; return; }
++        [self alert:T(@"Already injected") text:T(@"The tweaks are already injected and running. Change the selection to apply only the difference.") action:nil]; return;
++    }
++    if (!g_inj_local && [self residentUnchanged]) {
++        app_log("[INJ] already resident in SpringBoard with the same selection: not injecting again");
++        [self alert:T(@"Already injected") text:T(@"The tweaks are already injected and running. Change the selection to apply only the difference.") action:nil]; return;
      }
 -    if (_busy) return; _busy = YES; set_pref(kUnsettled, YES); keep_injecting(!g_unasked); g_unasked = NO; UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
-+    if (_busy) return;
++    // Cooldown across runs: a fresh attempt right after the last one is
++    // how a half-finished bootstrap gets walked into again.
++    double lastTry = [NSUserDefaults.standardUserDefaults doubleForKey:@"injectAttemptAt"];
++    double since = CFAbsoluteTimeGetCurrent() - lastTry;
++    if (lastTry > 0 && since < 60) {
++        [self alert:T(@"Inject") text:[NSString stringWithFormat:T(@"Cooling down after the last attempt. Try again in %d seconds."), (int)ceil(60 - since)] action:nil]; return;
++    }
++    // Foreground is a hard requirement for a manual inject: background
++    // time running out mid-bootstrap is a known stall. Shortcut and
++    // KeepRunning starts (g_unasked) carry their own background task.
++    if (!g_unasked && UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
++        app_log("[INJ] manual inject refused: app is not in the foreground");
++        return;
++    }
 +    // Pre-inject self check (foreground manual inject only): heat, Low Power
 +    // throttling and a nearly empty battery are when an injection is most
 +    // likely to stall or take SpringBoard down with it. Warn, never block
@@ -37958,10 +38072,22 @@ index bc6a902..e4b6d17 100644
 +    [self injectConfirmed];
 +}
 +- (void)injectConfirmed {
-+    static BOOL attempted;   // one kernel attempt per run: a failed/odd session is not retried in-process
++    static BOOL attempted;   // one full bootstrap per process, ever
 +    if (_busy) return;
-+    if (attempted && !g_rl_ready) { [self alert:T(@"Inject") text:T(@"An injection was already attempted in this run. Close Duo Pro, open it again and tap Inject.") action:nil]; return; }
-+    attempted = YES; _busy = YES; progress_reset(); _shownStage = -1; progress_set(1, 0); [self refresh];
++    if (attempted && !g_rl_ready) { _fused = YES; _hint.text = T(@"Injection is fused for this run after a failure. Close Duo Pro, open it again and tap Inject."); return; }
++    attempted = YES; _busy = YES; _abortBg = NO; progress_reset(); _shownStage = -1; progress_set(1, 0); [self refresh];
++    [NSUserDefaults.standardUserDefaults setDouble:CFAbsoluteTimeGetCurrent() forKey:@"injectAttemptAt"];
++    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
++    breadcrumb("before kernel session");
++    // Leaving the foreground before the channel is ready aborts at the
++    // next safe point (after the kernel session closes, before hooks):
++    // background time expiring mid-bootstrap is a known stall.
++    __block id bgObs = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
++        if (self->_busy && atomic_load(&gStage) < 3) { self->_abortBg = YES; app_log("[INJ] went to background before channel ready: aborting at safe point"); }
++        [NSNotificationCenter.defaultCenter removeObserver:bgObs]; bgObs = nil; }];
++    __block UIBackgroundTaskIdentifier bgTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"inject" expirationHandler:^{
++        app_log("[INJ] background time expired during injection");
++        if (bgTask != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bgTask]; bgTask = UIBackgroundTaskInvalid; } }];
 +    // Stage watchdog: the kernel stage cannot be cancelled safely, so this
 +    // only tells the user what not to do and logs the stall for the report.
 +    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -37972,21 +38098,27 @@ index bc6a902..e4b6d17 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +589,7 @@ static void log_device(void) {
+         // hooks go in only after the kernel session has been closed
          NSArray *args = NSProcessInfo.processInfo.arguments;
-         if (g_inj_ready && !rl_start()) {
-             rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
+-        if (g_inj_ready && !rl_start()) {
+-            rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
 -            rl_log(@"%@", keep_is_on(kKeepRunning) ? T(@"jinsb keeps the tweaks running, see Settings.") : rl_resident_wanted() ? T(@"Keep this app open in the background: closing it removes the tweaks that run in jinsb, and a respring removes all of them.") : T(@"Keep this app open in the background: closing it or a respring removes the tweaks."));
++        if (self->_abortBg && !g_rl_ready) app_log("[INJ] aborted before hooks: app left the foreground");
++        if (g_inj_ready && !self->_abortBg && !rl_start()) {
++            rl_keepalive(); keep_injected(); dispatch_async(dispatch_get_main_queue(), ^{ [self rememberInjected]; });
++            if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
 +            rl_log(@"%@", keep_is_on(kKeepRunning) ? T(@"Duo Pro keeps the tweaks running, see Settings.") : rl_resident_wanted() ? T(@"Keep this app open in the background: closing it removes the tweaks that run in Duo Pro, and a respring removes all of them.") : T(@"Keep this app open in the background: closing it or a respring removes the tweaks."));
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +624,11 @@ static void log_device(void) {
+@@ -264,7 +724,13 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
 -        dispatch_async(dispatch_get_main_queue(), ^{ self->_busy = NO; UIApplication.sharedApplication.idleTimerDisabled = g_rl_ready && !g_rl_keepalive;
 +        dispatch_async(dispatch_get_main_queue(), ^{ self->_busy = NO;
++            if (bgTask != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bgTask]; bgTask = UIBackgroundTaskInvalid; }
++            if (!g_rl_ready) self->_fused = YES;
 +            // Heat: the screen no longer stays on after injection. Without
 +            // keep-alive the hooks leave in the background anyway (above), so
 +            // holding the display awake only drained and heated the phone.
@@ -37994,7 +38126,7 @@ index bc6a902..e4b6d17 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +648,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +750,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
@@ -38032,7 +38164,7 @@ index 78a2f0a..be977f4 100644
   }
  }
 diff --git a/jinsb/zh-Hans.lproj/Localizable.strings b/jinsb/zh-Hans.lproj/Localizable.strings
-index 45fbf2a..12916ef 100644
+index 45fbf2a..2b5e79b 100644
 --- a/jinsb/zh-Hans.lproj/Localizable.strings
 +++ b/jinsb/zh-Hans.lproj/Localizable.strings
 @@ -3,7 +3,7 @@
@@ -38144,7 +38276,7 @@ index 45fbf2a..12916ef 100644
  "Tweak Setting" = "插件设置";
  "Setting" = "设置";
  "Change" = "更改";
-@@ -226,3 +226,44 @@
+@@ -226,3 +226,48 @@
  "Nothing found." = "未找到结果。";
  "None of them is on" = "均未开启";
  "its repo.json has a mistake: %@" = "其 repo.json 有错误：%@";
@@ -38189,6 +38321,10 @@ index 45fbf2a..12916ef 100644
 +"Only the selected tweaks start with the next Inject. The choice is kept." = "下次注入只启动选中的插件，选择会保留。";
 +"No log yet." = "还没有日志。";
 +"Show original" = "显示原文";
++"Apply changes" = "应用变更";
++"The tweaks are already injected and running. Change the selection to apply only the difference." = "插件已注入并运行中。改选择后只应用差异。";
++"Cooling down after the last attempt. Try again in %d seconds." = "距上次尝试冷却中，%d 秒后再试。";
++"Injection is fused for this run after a failure. Close Duo Pro, open it again and tap Inject." = "本次运行注入已熔断。关闭 Duo Pro，重新打开后再点注入。";
 diff --git a/source/source.json b/source/source.json
 index 0f8ba44..4b251d8 100644
 --- a/source/source.json
