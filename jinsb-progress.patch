@@ -36379,15 +36379,16 @@ index 9bcdcdd..f9a67ca 100644
      pthread_mutex_unlock(&g_dmlock); return e;
  }
 diff --git a/jinsb/KeepRunning.m b/jinsb/KeepRunning.m
-index 1db89f7..572fb96 100644
+index 1db89f7..0385447 100644
 --- a/jinsb/KeepRunning.m
 +++ b/jinsb/KeepRunning.m
-@@ -175,7 +175,7 @@ static void watch(void) {
+@@ -175,7 +175,8 @@ static void watch(void) {
      void (^look)(void) = ^{ @autoreleasepool {
          if (!inj_target_alive()) { record(NULL); if (g_kept && g_rec.wanted) dispatch_async(dispatch_get_main_queue(), ^{ springboard_ended(); }); return; }
          if (!quiet && clock_gettime_nsec_np(CLOCK_MONOTONIC) - since > KEEP_QUIET * NSEC_PER_SEC) { quiet = YES; if (g_kept) record(^(keep_record *r) { keep_fresh(r); }); } } };
 -    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 3); dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
-+    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), 15 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: 10 s tick, proc-exit source still immediate;   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
++    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), 15 * NSEC_PER_SEC, 5 * NSEC_PER_SEC);   // battery: 15 s tick, proc-exit source still immediate
++    dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
      end = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)g_inj_sbpid, DISPATCH_PROC_EXIT, q); if (end) { dispatch_source_set_event_handler(end, look); dispatch_resume(end); }      // (at once, where iOS allows it)
  }
  static NSMutableDictionary<NSString *, id> *g_guards;      // SpringBoard's assertions on apps with tweaks; tweak queue only
@@ -36588,15 +36589,16 @@ index 14457a0..e28634b 100644
      __weak typeof(self) me = self;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; rl_tweak_set(name, on); [me showAllButton];
 diff --git a/jinsb/Resident.m b/jinsb/Resident.m
-index 5425d8e..f8abc3a 100644
+index 5425d8e..d3de7b7 100644
 --- a/jinsb/Resident.m
 +++ b/jinsb/Resident.m
-@@ -51,7 +51,7 @@ static void drain(void) { NSString *l = js(@"__jinsb.log()"); if (l.length) for
+@@ -51,7 +51,8 @@ static void drain(void) { NSString *l = js(@"__jinsb.log()"); if (l.length) for
  static void drain_from_now_on(void) {         // what the tweaks log later on is fetched now and then
  #ifndef RL_APP_ENGINE                        // (not from an app: it may sleep, and the queue would stand still until it wakes)
      static dispatch_source_t t; if (t) return; t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, rl_tweak_queue());
 -    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), 10 * NSEC_PER_SEC, 2 * NSEC_PER_SEC); dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
-+    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), 60 * NSEC_PER_SEC, 10 * NSEC_PER_SEC)   // battery: tweak logs fetched every 30 s, not 10; dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
++    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), 60 * NSEC_PER_SEC, 10 * NSEC_PER_SEC);   // battery: tweak logs fetched every 60 s
++    dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
      extern dispatch_block_t jinsb_resting(dispatch_source_t source, dispatch_block_t block); turn = jinsb_resting(t, turn);        // (rests while the display is off)
      dispatch_source_set_event_handler(t, turn); dispatch_resume(t);
  #endif
