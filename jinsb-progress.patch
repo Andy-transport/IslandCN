@@ -36436,7 +36436,7 @@ index e25be26..b9c8aee 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..e28634b 100644
+index 14457a0..b569b80 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
 @@ -12,7 +12,7 @@
@@ -36456,7 +36456,7 @@ index 14457a0..e28634b 100644
      self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Defaults") style:UIBarButtonItemStylePlain target:self action:@selector(defaults)];
  }
  - (void)defaults {
-@@ -28,18 +29,34 @@
+@@ -28,18 +29,35 @@
      [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
  }
  - (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
@@ -36483,9 +36483,10 @@ index 14457a0..e28634b 100644
 +        cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(@"Adjust parameters");
 +        UISwitch *sw = [UISwitch new]; sw.on = _showParams; sw.accessibilityLabel = cell.textLabel.text;
 +        __weak typeof(self) me = self;
-+        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { me->_showParams = ((UISwitch *)a.sender).on;
-+            [NSUserDefaults.standardUserDefaults setBool:me->_showParams forKey:[@"showParams." stringByAppendingString:me->_tweak]];
-+            [me.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationAutomatic]; }] forControlEvents:UIControlEventValueChanged];
++        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { typeof(me) strong = me; if (!strong) return;
++            strong->_showParams = ((UISwitch *)a.sender).on;
++            [NSUserDefaults.standardUserDefaults setBool:strong->_showParams forKey:[@"showParams." stringByAppendingString:strong->_tweak]];
++            [strong.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationAutomatic]; }] forControlEvents:UIControlEventValueChanged];
 +        cell.accessoryView = sw; return cell;
 +    }
 +    NSDictionary *r = [self visible][ip.row - ([self hasSliders] ? 1 : 0)]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
@@ -36495,7 +36496,7 @@ index 14457a0..e28634b 100644
      __weak typeof(self) me = self; NSString *tweak = _tweak;
      if (kind == PrefSwitch) {
          UISwitch *sw = [UISwitch new]; sw.on = [value boolValue];
-@@ -50,7 +67,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
+@@ -50,7 +68,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
          double lo = [r[@"min"] doubleValue], hi = [r[@"max"] doubleValue], step = [r[@"step"] doubleValue] ?: 1;
          cell.textLabel.text = nil;
          UILabel *title = [UILabel new], *shown = [UILabel new]; UISlider *slider = [UISlider new];
@@ -36504,7 +36505,7 @@ index 14457a0..e28634b 100644
          shown.text = number_text([value doubleValue], step); shown.textColor = UIColor.secondaryLabelColor; shown.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightRegular];
          [shown setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
          slider.minimumValue = lo; slider.maximumValue = hi; slider.value = [value doubleValue];
-@@ -90,13 +107,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
+@@ -90,13 +108,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
  // into the app and the ones installed from sources (Sources.m). A tweak of the second kind is known by its package
  // identifier; its row shows the package's name and icon.
  static NSString *const kShowOff = @"showTweaksThatAreOff";
@@ -36547,7 +36548,7 @@ index 14457a0..e28634b 100644
  }
  @interface TweaksViewController () <UISearchResultsUpdating>
  @end
-@@ -128,7 +169,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -128,7 +170,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [UIView transitionWithView:self.tableView duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:^{ [self.tableView reloadData]; } completion:nil];
  }
  - (BOOL)open { return _query || !_on.count || [NSUserDefaults.standardUserDefaults boolForKey:kShowOff]; }       // (nothing is on: nothing to hide the others for)
@@ -36556,7 +36557,7 @@ index 14457a0..e28634b 100644
  - (void)showAllButton {
      BOOL any = [self on].count > 0, back = !any && [NSUserDefaults.standardUserDefaults arrayForKey:kWereOn].count > 0;
      self.navigationItem.rightBarButtonItem = any || back ? [[UIBarButtonItem alloc] initWithTitle:any ? T(@"Turn All Off") : T(@"Turn Back On") style:UIBarButtonItemStylePlain target:self action:any ? @selector(allOff) : @selector(backOn)] : nil;
-@@ -139,7 +180,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -139,7 +181,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
      [self reload];
  }
  - (void)allOff {
@@ -36565,7 +36566,7 @@ index 14457a0..e28634b 100644
      [a addAction:[UIAlertAction actionWithTitle:T(@"Turn All Off") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSArray *on = [self on]; [NSUserDefaults.standardUserDefaults setObject:on forKey:kWereOn]; [self set:on on:NO]; }]];
      [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
  }
-@@ -158,7 +199,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -158,7 +200,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
      if (s != [self numberOfSectionsInTableView:tv] - 1) return nil;
      return rl_resident_wanted() ? [NSString stringWithFormat:@"%@\n\n%@", T(@"2nd, NetHUD, ClipLog, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once."), T(@"A tweak from a source starts and stops with its switch. Swipe a row to remove it.")]
@@ -36574,7 +36575,7 @@ index 14457a0..e28634b 100644
  }
  - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
      NSString *name = [self tweakAt:ip]; if (!name) {
-@@ -170,9 +211,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
+@@ -170,9 +212,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
      NSDictionary *package = [self package:name]; BOOL settings = prefs_schema(name).count > 0;
      UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
      cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
