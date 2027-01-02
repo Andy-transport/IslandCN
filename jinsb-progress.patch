@@ -36140,8 +36140,42 @@ index 7389a74..877476a 100644
 -}
 \ No newline at end of file
 +}
+diff --git a/jinsb/Hook.m b/jinsb/Hook.m
+index 9bcdcdd..60242ed 100644
+--- a/jinsb/Hook.m
++++ b/jinsb/Hook.m
+@@ -587,14 +587,14 @@ static void *deadman_main(void *unused) {
+     for (;;) {
+         if (g_frozen) { usleep(100000); up_prev = 0; continue; }
+         double up0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
+-        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), ~0ull, 0);
++        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), ~0ull, 0);
+         double up1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9, all1 = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e9;
+         if (g_armed && *(volatile uint8_t *)(g_pumpB.L + DM_MARK)) {
+             if (up_prev) rl_log(@"[HOOK] SpringBoard had opened the gate while this app was not answering - closing it again (this beat %.1f s after the last one, %.1f s of them waiting for the pump; the device slept %.1f s in between)", up1 - up_prev, up1 - up0, (all1 - all_prev) - (up1 - up_prev));
+             else rl_log(@"[HOOK] SpringBoard had opened the gate while this app was not answering - closing it again");
+             rearm_all(); }
+         up_prev = up1; all_prev = all1;
+-        sleep(1);
++        sleep(2);   // heat: heartbeat every 2 s (deadline 8 s) halves pump wakeups
+     }
+     return NULL;
+ }
+diff --git a/jinsb/SceneDelegate.m b/jinsb/SceneDelegate.m
+index 51bf4ee..158898e 100644
+--- a/jinsb/SceneDelegate.m
++++ b/jinsb/SceneDelegate.m
+@@ -20,7 +20,7 @@
+     // two tabs: the log with the actions, and the tweaks with their settings (PrefsUI.m)
+     prefs_keep_copy();
+     UINavigationController *log = [[UINavigationController alloc] initWithRootViewController:[MainViewController shared]];
+-    log.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Log") image:[UIImage systemImageNamed:@"text.alignleft"] tag:0];
++    log.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"jinsb" image:[UIImage systemImageNamed:@"text.alignleft"] tag:0];
+     UINavigationController *tweaks = [[UINavigationController alloc] initWithRootViewController:[TweaksViewController new]];
+     tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Tweaks") image:[UIImage systemImageNamed:@"slider.horizontal.3"] tag:1];
+     UINavigationController *sources = [[UINavigationController alloc] initWithRootViewController:[SourcesViewController new]];
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..bfa5c9c 100644
+index bc6a902..a02040e 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -36205,7 +36239,36 @@ index bc6a902..bfa5c9c 100644
  @end
  @interface JinsbSettingsViewController : UITableViewController
  @end
-@@ -118,14 +137,51 @@ static void log_device(void) {
+@@ -98,16 +117,25 @@ static void log_device(void) {
+ - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
+ - (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Settings");
+     [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:UIApplicationBackgroundRefreshStatusDidChangeNotification object:nil]; }
+-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 2 ? 1 : s ? 3 : 2; }
+-- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s == 2 ? T(@"Tweaks from sources") : s ? T(@"Keep running") : nil; }
++- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
++- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 3 ? 2 : s == 2 ? 1 : s ? 3 : 2; }
++- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s == 3 ? T(@"Log") : s == 2 ? T(@"Tweaks from sources") : s ? T(@"Keep running") : nil; }
+ - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
++    if (s == 3) return nil;
+     if (s == 2) return T(@"These tweaks are scripts. Once started they live in SpringBoard, or in the app they are for, and go on when jinsb is closed. They end with a respring, a restart, or the end of that app. Some of the tweaks that are part of jinsb do the same, the others still need it. A change here counts from the next time the tweaks are started.");
+     if (s) return [T(@"Swiping jinsb away in the app switcher only removes its card: it goes on in the background. When it ends all the same, or after a respring, it comes back and starts the tweaks. That takes about half a minute, sometimes a few minutes. Every start can fail or restart the iPhone, as with Inject; after a crash right after one, or several starts without a quiet hour in between, jinsb waits for you. \"Respring\" in jinsb turns the tweaks off until the next Inject.\n\nThe tweaks of an app run until that app ends. An app that cannot be swiped away keeps them.")
+         stringByAppendingString:keep_can_wake() ? @"" : [@"\n\n" stringByAppendingString:T(@"Background App Refresh is off for jinsb or for all apps: iOS does not start jinsb again after a respring. Turn it on in Settings > General > Background App Refresh.")]];
+     return T(@"If SpringBoard crashes during an injection or within a minute after it, jinsb waits for you to tap Inject.\n\nThe Shortcuts app has the action \"Inject\": it starts the tweaks without opening jinsb."); }
++- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
++    [tv deselectRowAtIndexPath:ip animated:YES];
++    if (ip.section != 3) return;
++    MainViewController *main = [MainViewController shared];
++    if (ip.row == 0) [main performSelector:@selector(shareLog:) withObject:nil];
++    else [main performSelector:@selector(clean)];
++}
+ - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; cell.textLabel.numberOfLines = 0;
++    if (ip.section == 3) { cell.textLabel.text = ip.row ? T(@"Clean up") : T(@"Share the log"); cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator; return cell; }
+     NSString *key = @[@[kInjectOnLaunch, kReturnHome], @[kKeepRunning, kKeepAfterRestart, kKeepApps], @[kResident]][ip.section][ip.row];
+     cell.textLabel.text = @[@[T(@"Inject on launch"), T(@"Return to Home Screen")], @[T(@"Keep the tweaks running"), T(@"Also after a restart of the iPhone"), T(@"Apps with tweaks cannot be swiped away")], @[T(@"Stay without jinsb")]][ip.section][ip.row];
+     cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
+@@ -118,22 +146,78 @@ static void log_device(void) {
  }
  @end
  
@@ -36260,8 +36323,41 @@ index bc6a902..bfa5c9c 100644
 +    ]];
      self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"] style:UIBarButtonItemStylePlain target:self action:@selector(openSettings)];
      self.navigationItem.leftBarButtonItem.accessibilityLabel = T(@"Settings");
-     self.navigationItem.rightBarButtonItems = @[
-@@ -176,7 +232,7 @@ static void log_device(void) {
+-    self.navigationItem.rightBarButtonItems = @[
+-        [[UIBarButtonItem alloc] initWithTitle:T(@"Inject") style:UIBarButtonItemStyleDone target:self action:@selector(inject)],
+-        [[UIBarButtonItem alloc] initWithTitle:T(@"Respring") style:UIBarButtonItemStylePlain target:self action:@selector(respring)],
+-        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"] style:UIBarButtonItemStylePlain target:self action:@selector(shareLog:)],
+-        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"trash"] style:UIBarButtonItemStylePlain target:self action:@selector(clean)] ];
+-    self.navigationItem.rightBarButtonItems[2].accessibilityLabel = T(@"Share the log"); self.navigationItem.rightBarButtonItems[3].accessibilityLabel = T(@"Clean up");
++    // Simple home: one big Inject button and a quiet Respring below the
++    // countdown; share/clean live in Settings (gear, top left).
++    UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem];
++    [go setTitle:T(@"Inject") forState:UIControlStateNormal];
++    go.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
++    [go setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
++    go.backgroundColor = UIColor.systemRedColor; go.layer.cornerRadius = 16;
++    go.translatesAutoresizingMaskIntoConstraints = NO;
++    [go addTarget:self action:@selector(inject) forControlEvents:UIControlEventTouchUpInside];
++    [self.view addSubview:go];
++    UIButton *re = [UIButton buttonWithType:UIButtonTypeSystem];
++    [re setTitle:T(@"Respring") forState:UIControlStateNormal];
++    re.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
++    [re setTitleColor:[UIColor colorWithWhite:0.75 alpha:1] forState:UIControlStateNormal];
++    re.translatesAutoresizingMaskIntoConstraints = NO;
++    [re addTarget:self action:@selector(respring) forControlEvents:UIControlEventTouchUpInside];
++    [self.view addSubview:re];
++    [NSLayoutConstraint activateConstraints:@[
++        [go.topAnchor constraintEqualToAnchor:_hint.bottomAnchor constant:36],
++        [go.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
++        [go.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
++        [go.heightAnchor constraintEqualToConstant:56],
++        [re.topAnchor constraintEqualToAnchor:go.bottomAnchor constant:10],
++        [re.centerXAnchor constraintEqualToAnchor:g.centerXAnchor],
++    ]];
+     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
+     // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
+     // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
+@@ -176,7 +260,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -36270,7 +36366,7 @@ index bc6a902..bfa5c9c 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,13 +242,45 @@ static void log_device(void) {
+@@ -186,13 +270,45 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -36297,7 +36393,7 @@ index bc6a902..bfa5c9c 100644
 +    if (failed) {
 +        _title.text = T(@"Injection failed"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
 +        _stageLabel.text = names[stage];
-+        _hint.text = T(@"Share the log (top right) to see what happened.");
++        _hint.text = T(@"Share the log in Settings to see what happened.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    if (stage == 5) {
@@ -36309,7 +36405,7 @@ index bc6a902..bfa5c9c 100644
 +    if (stage == 0 && !_busy) {
 +        _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining"); _number.text = @"—"; _unit.text = T(@"s");
 +        _stageLabel.text = names[0];
-+        _hint.text = T(@"Tap Inject (top right) to start.");
++        _hint.text = T(@"Tap Inject below to start.");
 +        [_tick invalidate]; _tick = nil; return;
 +    }
 +    _title.text = T(@"Until the tweaks are injected"); _remain.text = T(@"Remaining (estimated)"); _unit.text = T(@"s");
@@ -36323,7 +36419,7 @@ index bc6a902..bfa5c9c 100644
  // (the respring can take the app down before the system has written a setting changed a moment ago)
  - (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
-@@ -221,7 +309,8 @@ static void log_device(void) {
+@@ -221,7 +337,8 @@ static void log_device(void) {
              [a addAction:[UIAlertAction actionWithTitle:T(@"Start again") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSString *wait = keep_restart(); if (wait) [self alert:T(@"Start again") text:wait action:nil]; }]]; }
          [a addAction:[UIAlertAction actionWithTitle:keep_is_on(kKeepRunning) ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
      }
@@ -36333,7 +36429,7 @@ index bc6a902..bfa5c9c 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -264,7 +353,11 @@ static void log_device(void) {
+@@ -264,7 +381,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -36347,10 +36443,10 @@ index bc6a902..bfa5c9c 100644
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
 diff --git a/jinsb/zh-Hans.lproj/Localizable.strings b/jinsb/zh-Hans.lproj/Localizable.strings
-index 45fbf2a..acb5fd0 100644
+index 45fbf2a..6109426 100644
 --- a/jinsb/zh-Hans.lproj/Localizable.strings
 +++ b/jinsb/zh-Hans.lproj/Localizable.strings
-@@ -226,3 +226,19 @@
+@@ -226,3 +226,23 @@
  "Nothing found." = "未找到结果。";
  "None of them is on" = "均未开启";
  "its repo.json has a mistake: %@" = "其 repo.json 有错误：%@";
@@ -36370,3 +36466,7 @@ index 45fbf2a..acb5fd0 100644
 +"Estimated from the injection stage, not a promise." = "按注入阶段预估，不是精确承诺。";
 +"The tweaks are running. You can close jinsb; a respring or restart ends them." = "插件已运行，可以关闭 jinsb；注销或重启后失效。";
 +"Share the log (top right) to see what happened." = "点右上角分享日志查看原因。";
++"Tap Inject below to start." = "点下方「注入」开始。";
++"Share the log in Settings to see what happened." = "在设置里分享日志查看原因。";
++"Share the log" = "分享日志";
++"Clean up" = "清理";
