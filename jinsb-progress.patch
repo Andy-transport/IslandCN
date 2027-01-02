@@ -36383,9 +36383,36 @@ index e25be26..c9ce89b 100644
      dispatch_async(q, ^{ [last writeToFile:copy_path() atomically:YES]; });
  }
 diff --git a/jinsb/PrefsUI.m b/jinsb/PrefsUI.m
-index 14457a0..b7c3718 100644
+index 14457a0..b6a25c5 100644
 --- a/jinsb/PrefsUI.m
 +++ b/jinsb/PrefsUI.m
+@@ -28,7 +28,7 @@
+     [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
+ }
+ - (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
+-- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
++- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:sources_localized_pref_title(_tweak, r)]; return [a componentsJoinedByString:@"\n"]; }
+ - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
+ - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
+ - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return [self notes]; }
+@@ -39,7 +39,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
+ - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+     NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
+     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+-    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(r[@"title"]); cell.textLabel.numberOfLines = 0;
++    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = sources_localized_pref_title(_tweak, r); cell.textLabel.numberOfLines = 0;
+     __weak typeof(self) me = self; NSString *tweak = _tweak;
+     if (kind == PrefSwitch) {
+         UISwitch *sw = [UISwitch new]; sw.on = [value boolValue];
+@@ -50,7 +50,7 @@ static NSString *number_text(double v, double step) {       // as many decimals
+         double lo = [r[@"min"] doubleValue], hi = [r[@"max"] doubleValue], step = [r[@"step"] doubleValue] ?: 1;
+         cell.textLabel.text = nil;
+         UILabel *title = [UILabel new], *shown = [UILabel new]; UISlider *slider = [UISlider new];
+-        title.text = T(r[@"title"]); title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
++        title.text = sources_localized_pref_title(_tweak, r); title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
+         shown.text = number_text([value doubleValue], step); shown.textColor = UIColor.secondaryLabelColor; shown.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightRegular];
+         [shown setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+         slider.minimumValue = lo; slider.maximumValue = hi; slider.value = [value doubleValue];
 @@ -90,13 +90,37 @@ static NSString *number_text(double v, double step) {       // as many decimals
  // into the app and the ones installed from sources (Sources.m). A tweak of the second kind is known by its package
  // identifier; its row shows the package's name and icon.
@@ -36500,19 +36527,24 @@ index f453cc8..a27f7f1 100644
  
      @Parameter(title: "Setting") var setting: TweakSwitch
 diff --git a/jinsb/Sources.h b/jinsb/Sources.h
-index 11e8d9e..a20b51e 100644
+index 11e8d9e..81ac855 100644
 --- a/jinsb/Sources.h
 +++ b/jinsb/Sources.h
-@@ -32,6 +32,7 @@ void sources_update_all(void (^done)(NSString *error));             // one after
+@@ -32,6 +32,12 @@ void sources_update_all(void (^done)(NSString *error));             // one after
  NSArray<NSString *> *sources_waiting(void);                         // identifiers of tweaks that were updated while their old version runs
  NSComparisonResult sources_compare_versions(NSString *a, NSString *b);
  void sources_icon(NSDictionary *item, void (^done)(UIImage *image));           // of a source or a package; on the main queue
 +NSString *sources_package_symbol(NSDictionary *package);                       // SF Symbol shown until/without a package icon
++// Local zh-Hans layer over remote text: known sections/descriptions/pref
++// labels are translated, anything unknown is shown as the source wrote it.
++NSString *sources_localized_section(NSString *section);
++NSString *sources_localized_description(NSDictionary *package);
++NSString *sources_localized_pref_title(NSString *identifier, NSDictionary *row);
  NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier);            // rows as Prefs.h wants them
  
  // The menu of a row (touch and hold): copy or share the address of a source. nil for the source inside the app.
 diff --git a/jinsb/Sources.m b/jinsb/Sources.m
-index 0d2364e..ed106ae 100644
+index 0d2364e..3f67910 100644
 --- a/jinsb/Sources.m
 +++ b/jinsb/Sources.m
 @@ -58,7 +58,7 @@ static void save_list(void) {
@@ -36533,7 +36565,7 @@ index 0d2364e..ed106ae 100644
          }
          if (good) [data writeToFile:cache_path(url) atomically:YES];
          changed(); if (done) done();
-@@ -229,6 +229,27 @@ void sources_uninstall(NSString *identifier) {
+@@ -229,6 +229,77 @@ void sources_uninstall(NSString *identifier) {
  }
  
  // ---------------- icons ----------------
@@ -36558,11 +36590,61 @@ index 0d2364e..ed106ae 100644
 +    if ([key containsString:@"net"] || [key containsString:@"wifi"]) return @"network";
 +    return @"puzzlepiece.extension";
 +}
++// ---------------- local zh-Hans layer over remote text ----------------
++// Only text we actually know is translated: common section names, a
++// per-package dictionary (by id) for descriptions, and common pref
++// labels. Unknown remote text is shown verbatim, never machine-guessed.
++// Names, authors and identifiers are never translated; pref keys are
++// untouched, so stored settings keep working.
++NSString *sources_localized_section(NSString *section) {
++    if (!section.length) return section;
++    NSDictionary *known = @{ @"System": @"系统", @"Status Bar": @"状态栏", @"Home Screen": @"主屏幕",
++        @"Lock Screen": @"锁屏", @"Tweaks": @"插件", @"Apps": @"应用", @"Utilities": @"实用工具",
++        @"Themes": @"主题", @"Fonts": @"字体", @"Keyboard": @"键盘", @"Dock": @"程序坞",
++        @"Notifications": @"通知", @"Control Center": @"控制中心", @"SpringBoard": @"主屏幕",
++        @"Accessibility": @"辅助功能", @"Battery": @"电池", @"Network": @"网络", @"Media": @"媒体",
++        @"Camera": @"相机", @"Photos": @"照片", @"Messages": @"信息", @"Phone": @"电话",
++        @"Safari": @"Safari", @"Security": @"安全", @"Privacy": @"隐私", @"Widgets": @"小组件",
++        @"Dynamic Island": @"灵动岛", @"Always On Display": @"全天候显示", @"Wallpaper": @"壁纸",
++        @"Icons": @"图标", @"Gestures": @"手势", @"Audio": @"音频", @"Display": @"显示" };
++    return known[section] ?: section;
++}
++NSString *sources_localized_description(NSDictionary *package) {
++    NSString *desc = text(package[@"description"]);
++    if ([text(package[@"id"]) isEqualToString:@"com.yangjiii.island"])
++        return @"在灵动岛上显示通知，用灵动岛自身的元素绘制：左侧图片、右侧名称，展开时显示标题和内容。点按打开通知。";
++    return desc;
++}
++NSString *sources_localized_pref_title(NSString *identifier, NSDictionary *row) {
++    NSString *title = text(row[@"title"]) ?: text(row[@"key"]) ?: @"";
++    // Per-package labels first (by id, then exact label), then the common
++    // label dictionary shared by source packages.
++    if ([identifier isEqualToString:@"com.yangjiii.island"]) {
++        NSDictionary *own = @{ @"Enabled": @"启用", @"Enable": @"启用", @"Duration": @"显示时长",
++            @"Show Duration": @"显示时长", @"Display Duration": @"显示时长", @"Timeout": @"显示时长",
++            @"Show Icon": @"显示图标", @"Show Image": @"显示图片", @"Show Name": @"显示名称",
++            @"Show Title": @"显示标题", @"Show Content": @"显示内容", @"Show Message": @"显示内容",
++            @"Tap to Open": @"点按打开通知", @"Open on Tap": @"点按打开通知",
++            @"Expanded": @"展开显示", @"Expand": @"展开", @"Compact": @"紧凑显示",
++            @"Sound": @"声音", @"Vibration": @"振动", @"Haptics": @"触感反馈" };
++        if (own[title]) return own[title];
++    }
++    NSDictionary *common = @{ @"Enabled": @"启用", @"Enable": @"启用", @"Size": @"大小", @"Width": @"宽度",
++        @"Height": @"高度", @"Opacity": @"不透明度", @"Transparency": @"透明度", @"Duration": @"时长",
++        @"Speed": @"速度", @"Delay": @"延迟", @"Offset": @"偏移", @"Horizontal Offset": @"水平偏移",
++        @"Vertical Offset": @"垂直偏移", @"Show": @"显示", @"Hide": @"隐藏", @"Color": @"颜色",
++        @"Background": @"背景", @"Animation": @"动画", @"Animate": @"动画", @"Radius": @"圆角",
++        @"Corner Radius": @"圆角半径", @"Spacing": @"间距", @"Count": @"数量", @"Style": @"样式",
++        @"Mode": @"模式", @"Position": @"位置", @"Alignment": @"对齐", @"Font Size": @"字号",
++        @"Text Size": @"文字大小", @"Icon Size": @"图标大小", @"Blur": @"模糊", @"Shadow": @"阴影",
++        @"Vibration": @"振动", @"Haptics": @"触感反馈", @"Sound": @"声音", @"Reset": @"重置" };
++    return common[title] ?: NSLocalizedString(title, nil);
++}
  void sources_icon(NSDictionary *item, void (^done)(UIImage *)) {
      static NSCache *cache; static NSMutableSet *none; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [NSCache new]; none = [NSMutableSet set]; });
      NSString *inl = text(item[@"iconData"]), *icon = text(item[@"icon"]), *source = text(item[@"source"]) ?: text(item[@"url"]);
 diff --git a/jinsb/SourcesUI.m b/jinsb/SourcesUI.m
-index 165a49b..af694e3 100644
+index 165a49b..a4ddfd6 100644
 --- a/jinsb/SourcesUI.m
 +++ b/jinsb/SourcesUI.m
 @@ -8,13 +8,22 @@ static UIImage *rounded(UIImage *image, CGFloat side) {
@@ -36601,7 +36683,14 @@ index 165a49b..af694e3 100644
      sources_icon(item, ^(UIImage *image) { if (image && [me.token isEqualToString:token]) me.icon.image = rounded(image, 52); });
  }
  @end
-@@ -87,7 +96,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+@@ -81,13 +90,13 @@ UIContextMenuConfiguration *source_menu(NSString *url, UIViewController *from, U
+ // The row of a package, in its source and among the updates.
+ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *from) {
+     cell.title.text = p[@"name"]; cell.line1.text = [NSString stringWithFormat:@"%@ · %@", [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"], p[@"version"]];
+-    cell.line2.text = [p[@"description"] isKindOfClass:NSString.class] ? p[@"description"] : nil;
++    cell.line2.text = sources_localized_description(p);
+     NSString *action = package_action(p); UIButtonConfiguration *conf = [UIButtonConfiguration grayButtonConfiguration]; conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.buttonSize = UIButtonConfigurationSizeSmall;
+     BOOL other = [action isEqualToString:@"OTHER DEVICE"];
      conf.title = [action isEqualToString:@"INSTALLED"] ? @"✓" : other ? ([p[@"only"] isEqualToString:@"duo"] ? T(@"Duo only") : T(@"Not for Duo")) : T(action); cell.button.configuration = conf; cell.button.enabled = ![action isEqualToString:@"INSTALLED"] && !other; cell.button.accessibilityLabel = [action isEqualToString:@"INSTALLED"] ? T(@"Installed") : nil;
      __weak UIViewController *me = from; __weak SourceCell *wc = cell;
      cell.tapped = ^{ wc.button.enabled = NO; sources_install(p, ^(NSString *error) { if (error) show_error(me, T(@"Not installed"), error); }); };
@@ -36610,7 +36699,16 @@ index 165a49b..af694e3 100644
  }
  
  // ---------------- one package ----------------
-@@ -135,7 +144,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+@@ -111,7 +120,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
+     [a addObject:@[T(@"Version"), p[@"version"] ?: @""]];
+     if (have && ![have[@"version"] isEqual:p[@"version"]]) [a addObject:@[T(@"Installed"), have[@"version"] ?: @""]];
+     if ([p[@"author"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Author"), p[@"author"]]];
+-    if ([p[@"section"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Section"), p[@"section"]]];
++    if ([p[@"section"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Section"), sources_localized_section(p[@"section"])]];
+     if ([p[@"only"] isEqual:@"duo"]) [a addObject:@[T(@"Made for"), @"iPhone Duo"]]; else if ([p[@"only"] isEqual:@"bar"]) [a addObject:@[T(@"Made for"), T(@"every device except iPhone Duo")]];
+     [a addObject:@[T(@"Identifier"), p[@"id"] ?: @""]];
+     NSString *from = nil; for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqual:p[@"source"]]) from = s[@"name"];
+@@ -135,10 +144,10 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
          NSString *action = _busy ? @"…" : package_action(p); UIButtonConfiguration *conf = [action isEqualToString:@"INSTALLED"] || [action isEqualToString:@"OTHER DEVICE"] ? [UIButtonConfiguration grayButtonConfiguration] : [UIButtonConfiguration filledButtonConfiguration];
          conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.title = T(action); cell.button.configuration = conf; cell.button.enabled = !_busy && ![action isEqualToString:@"INSTALLED"] && ![action isEqualToString:@"OTHER DEVICE"];
          cell.tapped = ^{ [me install]; };
@@ -36618,7 +36716,11 @@ index 165a49b..af694e3 100644
 +        [cell show:p symbol:sources_package_symbol(p)]; return cell;
      }
      UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:ip.section == 2 ? UITableViewCellStyleValue1 : UITableViewCellStyleDefault reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone;
-     if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : T(@"No description."); }
+-    if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : T(@"No description."); }
++    if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = sources_localized_description(p).length ? sources_localized_description(p) : T(@"No description."); }
+     else if (ip.section == 2) { NSArray *f = [self facts][ip.row]; cell.textLabel.text = f[0]; cell.detailTextLabel.text = f[1]; cell.detailTextLabel.adjustsFontSizeToFitWidth = YES; cell.detailTextLabel.minimumScaleFactor = 0.6; }
+     else { BOOL settings = prefs_schema(p[@"id"]).count && ip.row == 0; cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+         cell.textLabel.text = settings ? T(@"Settings") : T(@"Remove"); cell.textLabel.textColor = settings ? UIColor.labelColor : UIColor.systemRedColor;
 @@ -146,7 +155,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
      return cell;
  }
@@ -36628,6 +36730,15 @@ index 165a49b..af694e3 100644
      if (s != 3 || ![self installed]) return nil;
      if ([_package[@"app"] isKindOfClass:NSString.class]) return T(@"The tweak starts when you inject its app in the Apps tab. Its switch is there too.");
      if (!rl_tweak_on(_package[@"id"])) return T(@"The tweak is off. Its switch is in the Tweaks tab.");
+@@ -218,7 +227,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
+ }
+ - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return MAX(1, (NSInteger)_sections.count); }
+ - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _sections.count ? (NSInteger)_bySection[_sections[s]].count : 0; }
+-- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return _sections.count ? _sections[s] : nil; }
++- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return _sections.count ? sources_localized_section(_sections[s]) : nil; }
+ - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
+     if (_sections.count) { if (s != (NSInteger)_sections.count - 1) return nil; NSMutableArray *a = [NSMutableArray array]; if ([_source[@"description"] length]) [a addObject:_source[@"description"]];
+         if (_source[@"error"]) [a addObject:[NSString stringWithFormat:T(@"This source could not be refreshed, the list may be old: %@."), _source[@"error"]]]; return a.count ? [a componentsJoinedByString:@"\n\n"] : nil; }
 @@ -283,7 +292,7 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
  - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return ![self isUpdates:0] ? nil : s ? T(@"Sources") : T(@"Updates"); }
  - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
