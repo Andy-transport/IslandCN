@@ -37420,7 +37420,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..382c2dd 100644
+index bc6a902..aae00dd 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -8,6 +8,7 @@
@@ -37541,7 +37541,7 @@ index bc6a902..382c2dd 100644
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; if (ip.section != 1) { set_pref(key, on); return; }
          keep_set(key, on); if (!ip.row) [tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:1]] withRowAnimation:UITableViewRowAnimationNone]; }] forControlEvents:UIControlEventValueChanged]; cell.accessoryView = sw;
-@@ -118,22 +148,233 @@ static void log_device(void) {
+@@ -118,22 +148,245 @@ static void log_device(void) {
  }
  @end
  
@@ -37587,7 +37587,7 @@ index bc6a902..382c2dd 100644
 +// itself stays the countdown with no code/log text.
 +@interface LogViewController : UIViewController
 +@end
-+@implementation LogViewController { UITextView *_tv; }
++@implementation LogViewController { UITextView *_tv; BOOL _original; }
 +- (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Log");
 +    self.view.backgroundColor = UIColor.systemBackgroundColor;
 +    _tv = [[UITextView alloc] initWithFrame:self.view.bounds];
@@ -37598,6 +37598,18 @@ index bc6a902..382c2dd 100644
 +    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"]
 +        style:UIBarButtonItemStylePlain target:self action:@selector(share)];
 +    self.navigationItem.rightBarButtonItem.accessibilityLabel = T(@"Share the log");
++    _original = [NSUserDefaults.standardUserDefaults boolForKey:@"logShowOriginal"];
++    UILabel *ol = [UILabel new]; ol.text = T(@"Show original"); ol.font = [UIFont systemFontOfSize:13];
++    ol.textColor = UIColor.secondaryLabelColor;
++    UISwitch *osw = [UISwitch new]; osw.on = _original; osw.accessibilityLabel = T(@"Show original");
++    [osw addAction:[UIAction actionWithHandler:^(UIAction *a) {
++        self->_original = ((UISwitch *)a.sender).on;
++        [NSUserDefaults.standardUserDefaults setBool:self->_original forKey:@"logShowOriginal"];
++        [self reload];
++    }] forControlEvents:UIControlEventValueChanged];
++    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[ol, osw]];
++    row.spacing = 6; row.alignment = UIStackViewAlignmentCenter;
++    self.navigationItem.titleView = row;
 +    [self reload];
 +    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:AppLogDidChange object:nil];
 +}
@@ -37606,7 +37618,7 @@ index bc6a902..382c2dd 100644
 +    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
 +    // Log in Chinese: stages/status/errors translated for display, plugin
 +    // names, paths and error codes kept as recorded.
-+    if (text.length && [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"]) {
++    if (text.length && !_original && [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"]) {
 +        NSDictionary *map = @{
 +            @"=== ready ===": @"=== 注入完成 ===", @"=== done ===": @"=== 已结束 ===",
 +            @"RESULT: SpringBoard call channel ready": @"结果：SpringBoard 调用通道就绪",
@@ -37785,7 +37797,7 @@ index bc6a902..382c2dd 100644
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -166,6 +407,9 @@ static void log_device(void) {
+@@ -166,6 +419,9 @@ static void log_device(void) {
      [NSNotificationCenter.defaultCenter addObserverForName:LastCallEnded object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
          self->_ended = YES; self->_crashed = n.userInfo[@"who"]; self->_crashCall = n.userInfo[@"what"]; [self showCrash]; }];
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showCrash) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -37795,7 +37807,7 @@ index bc6a902..382c2dd 100644
      BOOL byArgs = [args containsObject:@"inject"] || [args containsObject:@"local"] || [args containsObject:@"ktest"] || [args containsObject:@"respring"];
      if (pref_on(kInjectOnLaunch) && !byArgs) {
          if (_crashed) app_log("[INJ] inject on launch skipped: SpringBoard ended during a call of a tweak");
-@@ -176,7 +420,7 @@ static void log_device(void) {
+@@ -176,7 +432,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -37804,7 +37816,7 @@ index bc6a902..382c2dd 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +430,87 @@ static void log_device(void) {
+@@ -186,15 +442,87 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37900,7 +37912,7 @@ index bc6a902..382c2dd 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,9 +522,13 @@ static void log_device(void) {
+@@ -206,9 +534,13 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -37916,7 +37928,7 @@ index bc6a902..382c2dd 100644
  }
  - (void)inject {
      // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
-@@ -217,11 +537,39 @@ static void log_device(void) {
+@@ -217,11 +549,39 @@ static void log_device(void) {
      if (g_rl_ready) {
          UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
          if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
@@ -37958,7 +37970,7 @@ index bc6a902..382c2dd 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +577,7 @@ static void log_device(void) {
+@@ -229,7 +589,7 @@ static void log_device(void) {
          NSArray *args = NSProcessInfo.processInfo.arguments;
          if (g_inj_ready && !rl_start()) {
              rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
@@ -37967,7 +37979,7 @@ index bc6a902..382c2dd 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +612,11 @@ static void log_device(void) {
+@@ -264,7 +624,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -37980,7 +37992,7 @@ index bc6a902..382c2dd 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +636,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +648,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
@@ -38018,7 +38030,7 @@ index 78a2f0a..be977f4 100644
   }
  }
 diff --git a/jinsb/zh-Hans.lproj/Localizable.strings b/jinsb/zh-Hans.lproj/Localizable.strings
-index 45fbf2a..5f391d0 100644
+index 45fbf2a..12916ef 100644
 --- a/jinsb/zh-Hans.lproj/Localizable.strings
 +++ b/jinsb/zh-Hans.lproj/Localizable.strings
 @@ -3,7 +3,7 @@
@@ -38130,7 +38142,7 @@ index 45fbf2a..5f391d0 100644
  "Tweak Setting" = "插件设置";
  "Setting" = "设置";
  "Change" = "更改";
-@@ -226,3 +226,43 @@
+@@ -226,3 +226,44 @@
  "Nothing found." = "未找到结果。";
  "None of them is on" = "均未开启";
  "its repo.json has a mistake: %@" = "其 repo.json 有错误：%@";
@@ -38174,6 +38186,7 @@ index 45fbf2a..5f391d0 100644
 +"Not injected" = "未注入";
 +"Only the selected tweaks start with the next Inject. The choice is kept." = "下次注入只启动选中的插件，选择会保留。";
 +"No log yet." = "还没有日志。";
++"Show original" = "显示原文";
 diff --git a/source/source.json b/source/source.json
 index 0f8ba44..4b251d8 100644
 --- a/source/source.json
