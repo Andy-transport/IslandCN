@@ -37420,7 +37420,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..bfb3d55 100644
+index bc6a902..581a6fb 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -8,6 +8,7 @@
@@ -37616,7 +37616,7 @@ index bc6a902..bfb3d55 100644
 +}
 +@end
 +
-+@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIView *_logDot; }
++@implementation MainViewController { UILabel *_title, *_remain, *_number, *_unit, *_stageLabel, *_subtitle, *_hint, *_plugins; UIProgressView *_bar; NSTimer *_tick; double _anchorAt, _anchorLeft; int _shownStage; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); UIView *_logDot; BOOL _logSeen; }
  + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
  - (BOOL)busy { return _busy; }
  - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
@@ -37779,7 +37779,7 @@ index bc6a902..bfb3d55 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +405,75 @@ static void log_device(void) {
+@@ -186,15 +405,87 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37791,7 +37791,8 @@ index bc6a902..bfb3d55 100644
 -- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; self.reading = NO; [self refresh]; }
 -- (void)refresh { if (self.reading) return; NSString *t = app_log_text(); if (t.length > 60000) t = [t substringFromIndex:t.length - 60000]; _tv.text = t; [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length, 0)]; }
 +- (void)openSelect { [self.navigationController pushViewController:[PluginSelectViewController new] animated:YES]; }
-+- (void)openLog { [self.navigationController pushViewController:[LogViewController new] animated:YES]; }
++- (void)openLog { _logSeen = YES; [_logDot.layer removeAnimationForKey:@"blink"];
++    [self.navigationController pushViewController:[LogViewController new] animated:YES]; }
 +- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; [_tick invalidate]; _tick = nil; }   // heat: no countdown ticking off-screen
 +// Estimated seconds left, derived from the real stage: each stage is a
 +// fraction of a typical ~30 s injection (preparing 10%, kernel 40%, channel
@@ -37808,6 +37809,17 @@ index bc6a902..bfb3d55 100644
 +    _logDot.backgroundColor = failed ? UIColor.systemRedColor
 +        : stage == 5 ? UIColor.systemGreenColor
 +        : (_busy || (stage >= 1 && stage < 5)) ? UIColor.systemYellowColor : UIColor.systemGrayColor;
++    // Failure: red lamp blinks until the log is opened or the state
++    // changes; in Low Power Mode it stays solid red (no animation cost).
++    if (!failed) _logSeen = NO;
++    if (failed && !_logSeen && !NSProcessInfo.processInfo.isLowPowerModeEnabled) {
++        if (![_logDot.layer animationForKey:@"blink"]) {
++            CABasicAnimation *blink = [CABasicAnimation animationWithKeyPath:@"opacity"];
++            blink.fromValue = @1.0; blink.toValue = @0.25; blink.duration = 0.6;
++            blink.autoreverses = YES; blink.repeatCount = HUGE_VALF;
++            [_logDot.layer addAnimation:blink forKey:@"blink"];
++        }
++    } else [_logDot.layer removeAnimationForKey:@"blink"];
 +    NSArray *names = @[T(@"Not injected yet"), T(@"Preparing"), T(@"Kernel stage"), T(@"Connecting to SpringBoard"), T(@"Starting tweaks"), T(@"Injection complete")];
 +    _bar.progress = (float)frac[stage];
 +    // Idle/failed show a placeholder dash: at the countdown's 150 pt it
@@ -37863,7 +37875,7 @@ index bc6a902..bfb3d55 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,9 +485,13 @@ static void log_device(void) {
+@@ -206,9 +497,13 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -37879,7 +37891,7 @@ index bc6a902..bfb3d55 100644
  }
  - (void)inject {
      // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
-@@ -217,11 +500,39 @@ static void log_device(void) {
+@@ -217,11 +512,39 @@ static void log_device(void) {
      if (g_rl_ready) {
          UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
          if (keep_is_on(kKeepRunning) && !g_inj_local) {       // jinsb's card cannot be swiped away then: it ends and comes back by itself
@@ -37921,7 +37933,7 @@ index bc6a902..bfb3d55 100644
      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
          kernel_run(inject_hook);
          { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
-@@ -229,7 +540,7 @@ static void log_device(void) {
+@@ -229,7 +552,7 @@ static void log_device(void) {
          NSArray *args = NSProcessInfo.processInfo.arguments;
          if (g_inj_ready && !rl_start()) {
              rl_keepalive(); keep_injected(); if ([args containsObject:@"selftest"]) rl_selftest(); app_log("=== ready ===");
@@ -37930,7 +37942,7 @@ index bc6a902..bfb3d55 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +575,11 @@ static void log_device(void) {
+@@ -264,7 +587,11 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -37943,7 +37955,7 @@ index bc6a902..bfb3d55 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +599,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +611,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
