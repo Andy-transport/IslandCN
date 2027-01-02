@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..02c2a44 100644
+index 237ac61..5166926 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,9 +144,10 @@
@@ -7,7 +7,7 @@ index 237ac61..02c2a44 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 5;
++				CURRENT_PROJECT_VERSION = 6;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -28,7 +28,7 @@ index 237ac61..02c2a44 100644
  				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
  				CODE_SIGN_STYLE = Automatic;
 -				CURRENT_PROJECT_VERSION = 1;
-+				CURRENT_PROJECT_VERSION = 5;
++				CURRENT_PROJECT_VERSION = 6;
  				DEVELOPMENT_TEAM = "";
  				GENERATE_INFOPLIST_FILE = YES;
 +				INFOPLIST_KEY_CFBundleDisplayName = "Duo Pro";
@@ -37423,7 +37423,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..033dbdc 100644
+index bc6a902..1c333b9 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -8,45 +8,90 @@
@@ -37589,7 +37589,7 @@ index bc6a902..033dbdc 100644
      cell.selectionStyle = UITableViewCellSelectionStyleNone; UISwitch *sw = [UISwitch new]; sw.on = ip.section == 2 ? rl_resident_wanted() : pref_on(key); sw.accessibilityLabel = cell.textLabel.text;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; if (ip.section != 1) { set_pref(key, on); return; }
          keep_set(key, on); if (!ip.row) [tv reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:1]] withRowAnimation:UITableViewRowAnimationNone]; }] forControlEvents:UIControlEventValueChanged]; cell.accessoryView = sw;
-@@ -118,22 +171,253 @@ static void log_device(void) {
+@@ -118,22 +171,264 @@ static void log_device(void) {
  }
  @end
  
@@ -37787,17 +37787,28 @@ index bc6a902..033dbdc 100644
 +    // One glass button only, tinted by state (grey/yellow/green/red-blink);
 +    // no inner dot. Wrapped with right inset mirroring the gear on the left
 +    // so the glass is not clipped by the screen edge.
++    // Exactly one glass button, same 40pt size as the gear button opposite,
++    // strongly tinted by state. No wrapper view (that drew a second ring),
++    // and the bar's shared glass background is hidden so only this button
++    // shows. Prominent glass takes the tint at full saturation, unlike the
++    // plain glass configuration which washed grey out to white.
 +    UIButton *lamp = [UIButton buttonWithType:UIButtonTypeCustom]; _lamp = lamp;
-+    lamp.frame = CGRectMake(0, 4, 36, 36); lamp.accessibilityLabel = T(@"Log");
-+    if ([UIButtonConfiguration respondsToSelector:@selector(glassButtonConfiguration)]) {
-+        UIButtonConfiguration *conf = [UIButtonConfiguration performSelector:@selector(glassButtonConfiguration)];
++    lamp.frame = CGRectMake(0, 0, 40, 40); lamp.accessibilityLabel = T(@"Log");
++    if ([UIButtonConfiguration respondsToSelector:@selector(prominentGlassButtonConfiguration)]) {
++        UIButtonConfiguration *conf = [UIButtonConfiguration performSelector:@selector(prominentGlassButtonConfiguration)];
 +        conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-+        conf.baseBackgroundColor = UIColor.systemGrayColor; lamp.configuration = conf;
-+    } else { lamp.backgroundColor = UIColor.systemGrayColor; lamp.layer.cornerRadius = 18; }
++        conf.baseBackgroundColor = [UIColor colorWithWhite:0.45 alpha:1];
++        conf.baseForegroundColor = UIColor.whiteColor;
++        conf.image = [UIImage systemImageNamed:@"line.3.horizontal"];
++        lamp.configuration = conf;
++    } else { lamp.backgroundColor = [UIColor colorWithWhite:0.45 alpha:1]; lamp.layer.cornerRadius = 20;
++        [lamp setImage:[UIImage systemImageNamed:@"line.3.horizontal"] forState:UIControlStateNormal];
++        lamp.tintColor = UIColor.whiteColor; }
 +    [lamp addTarget:self action:@selector(openLog) forControlEvents:UIControlEventTouchUpInside];
-+    UIView *lampWrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 48, 44)];
-+    [lampWrap addSubview:lamp];
-+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:lampWrap];
++    UIBarButtonItem *lampItem = [[UIBarButtonItem alloc] initWithCustomView:lamp];
++    if ([lampItem respondsToSelector:@selector(setHidesSharedBackground:)])
++        [lampItem performSelector:@selector(setHidesSharedBackground:) withObject:@YES];
++    self.navigationItem.rightBarButtonItem = lampItem;
 +    // Simple home: one big Inject button and a quiet Respring below the
 +    // countdown; share/clean live in Settings (gear, top left).
 +    UIButton *go = [UIButton buttonWithType:UIButtonTypeSystem]; _go = go;
@@ -37854,7 +37865,7 @@ index bc6a902..033dbdc 100644
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
      // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
      // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
-@@ -166,6 +450,9 @@ static void log_device(void) {
+@@ -166,6 +461,9 @@ static void log_device(void) {
      [NSNotificationCenter.defaultCenter addObserverForName:LastCallEnded object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
          self->_ended = YES; self->_crashed = n.userInfo[@"who"]; self->_crashCall = n.userInfo[@"what"]; [self showCrash]; }];
      [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showCrash) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -37864,7 +37875,7 @@ index bc6a902..033dbdc 100644
      BOOL byArgs = [args containsObject:@"inject"] || [args containsObject:@"local"] || [args containsObject:@"ktest"] || [args containsObject:@"respring"];
      if (pref_on(kInjectOnLaunch) && !byArgs) {
          if (_crashed) app_log("[INJ] inject on launch skipped: SpringBoard ended during a call of a tweak");
-@@ -176,7 +463,7 @@ static void log_device(void) {
+@@ -176,7 +474,7 @@ static void log_device(void) {
                  [NSNotificationCenter.defaultCenter removeObserver:seen]; seen = nil; if (!g_rl_ready && !pref_on(kUnsettled)) [self inject]; }]; });
      }
  }
@@ -37873,7 +37884,7 @@ index bc6a902..033dbdc 100644
  - (void)showCrash {         // once, when the user looks at this page
      NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
      NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-@@ -186,15 +473,95 @@ static void log_device(void) {
+@@ -186,15 +484,96 @@ static void log_device(void) {
           action:rl_tweak_on(identifier) ? [UIAlertAction actionWithTitle:T(@"Turn off this tweak") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { rl_tweak_set(identifier, NO); }] : nil];
  }
  - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
@@ -37908,7 +37919,8 @@ index bc6a902..033dbdc 100644
 +    }
 +    UIColor *lampColor = failed ? UIColor.systemRedColor
 +        : stage == 5 ? UIColor.systemGreenColor
-+        : (_busy || (stage >= 1 && stage < 5)) ? UIColor.systemYellowColor : UIColor.systemGrayColor;
++        : (_busy || (stage >= 1 && stage < 5)) ? UIColor.systemYellowColor
++        : [UIColor colorWithWhite:0.45 alpha:1];   // grey dark enough to read as grey on glass
 +    if (_lamp.configuration) { UIButtonConfiguration *conf = _lamp.configuration; conf.baseBackgroundColor = lampColor; _lamp.configuration = conf; }
 +    else _lamp.backgroundColor = lampColor;
 +    // Failure: red lamp blinks until the log is opened or the state
@@ -37977,7 +37989,7 @@ index bc6a902..033dbdc 100644
  - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
      UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
      if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
-@@ -206,30 +573,130 @@ static void log_device(void) {
+@@ -206,30 +585,130 @@ static void log_device(void) {
  }
  // The log file holds the earlier runs too: after a freeze or a restart it is the only record of the run that failed.
  - (void)shareLog:(UIBarButtonItem *)item {
@@ -38119,7 +38131,7 @@ index bc6a902..033dbdc 100644
              if ([args containsObject:@"home"]) dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
              if ([args containsObject:@"cmd"]) { extern void rl_cmd_loop(void); static dispatch_once_t once; dispatch_once(&once, ^{ dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ rl_cmd_loop(); }); }); }      // development: commands from the Mac (Cmd.m)
              if ([args containsObject:@"mwpress"]) @autoreleasepool { @try {        // test aid: the long-press action MilkyWay attaches to the app switcher's cards, sent to every card as the gesture would send it
-@@ -264,7 +731,13 @@ static void log_device(void) {
+@@ -264,7 +743,13 @@ static void log_device(void) {
                  if (i == 2 || i == 8) { rl_dump_views("STUIStatusBarStringView"); rl_screenshot([Docs() stringByAppendingPathComponent:[NSString stringWithFormat:@"shot%d.png", i]]); }
              }
          } else app_log("=== done ===");
@@ -38134,7 +38146,7 @@ index bc6a902..033dbdc 100644
              void (^done)(void) = self->_done; self->_done = nil; if (done) done();
              if (!g_rl_ready) { settled(); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (inj_target_alive()) settled(); });       // past this, a relaunch is an ordinary one - unless SpringBoard did not live to see it
-@@ -284,15 +757,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
+@@ -284,15 +769,15 @@ void inject_in_background_until(double latest, void (^done)(NSString *why)) {
      dispatch_async(dispatch_get_main_queue(), ^{
          prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
          if (g_rl_ready) { done(nil); return; }
